@@ -20,10 +20,16 @@ class GeneratedImage {
   final String info; // JSON string with seed, prompt, etc.
   final int seed;
 
+  /// Whether [Txt2ImgParams.initImage] shaped this image. False when the
+  /// backend or workflow can't take a reference picture and the image was
+  /// made from the prompt alone.
+  final bool usedInitImage;
+
   GeneratedImage(
       {required this.bytes,
       required this.info,
       required this.seed,
+      this.usedInitImage = false,
       List<Uint8List>? allImages})
       : allImages = allImages ?? [bytes];
 }
@@ -42,6 +48,27 @@ class GenerationProgress {
 }
 
 /// User tapped cancel (or Comfy interrupted the graph).
+/// The workflow can't take a reference picture that the server has yet to
+/// make; the caller should wait for that picture and send it instead.
+/// Thrown when a request carries a second reference picture and the
+/// backend (or its workflow) reads only one.
+class SecondImageUnsupported implements Exception {
+  const SecondImageUnsupported();
+
+  @override
+  String toString() =>
+      'This image setup cannot use a clothing picture. It needs ComfyUI '
+      'with an editing model that reads two pictures (such as Qwen-Image '
+      'Edit), or a cloud image model.';
+}
+
+class ComfyChainUnsupported implements Exception {
+  const ComfyChainUnsupported();
+
+  @override
+  String toString() => 'This workflow cannot chain a reference picture';
+}
+
 class ImageGenerationCancelled implements Exception {
   @override
   String toString() => 'Image generation cancelled';
@@ -134,6 +161,32 @@ class Txt2ImgParams {
   /// ComfyUI LoRA strength for `%LORA_WEIGHT%` (default 1.0).
   final double loraWeight;
 
+  /// Reference picture (PNG/JPEG/WebP bytes) to start from instead of noise
+  /// (image-to-image). Null = plain text-to-image.
+  final Uint8List? initImage;
+
+  /// How far the result may move away from [initImage]: 0 keeps it, 1
+  /// ignores it. Around 0.5 changes a face's expression and keeps the
+  /// character.
+  final double initImageStrength;
+
+  /// Prompt to use instead of [prompt] when the picture goes to an
+  /// image-editing model: an instruction about what to keep and change.
+  final String? editPrompt;
+
+  /// A second reference picture for an editing model that reads more than
+  /// one: what [editPrompt] calls "the second image" (the clothing to put
+  /// on the character of [initImage], for one). Needs [initImage].
+  final Uint8List? secondImage;
+
+  /// Size (pixels per side, roughly) an editing model reads the reference
+  /// picture at. Null leaves the workflow's own value. Smaller is faster.
+  final int? referenceResolution;
+
+  /// The picture's background is to be removed: a model that can return
+  /// real transparency is asked for it instead of a white backdrop.
+  final bool transparentBackground;
+
   const Txt2ImgParams({
     required this.prompt,
     this.negativePrompt = '',
@@ -154,7 +207,72 @@ class Txt2ImgParams {
     this.overrideSettings,
     this.loraName,
     this.loraWeight = 1.0,
+    this.initImage,
+    this.initImageStrength = 0.55,
+    this.editPrompt,
+    this.secondImage,
+    this.referenceResolution,
+    this.transparentBackground = false,
   });
+
+  Txt2ImgParams _with({
+    String? prompt,
+    Uint8List? initImage,
+    Uint8List? secondImage,
+  }) =>
+      Txt2ImgParams(
+        prompt: prompt ?? this.prompt,
+        negativePrompt: negativePrompt,
+        steps: steps,
+        cfgScale: cfgScale,
+        width: width,
+        height: height,
+        samplerName: samplerName,
+        scheduler: scheduler,
+        seed: seed,
+        batchSize: batchSize,
+        enableHr: enableHr,
+        hrScale: hrScale,
+        hrUpscaler: hrUpscaler,
+        denoisingStrength: denoisingStrength,
+        restoreFaces: restoreFaces,
+        tiling: tiling,
+        overrideSettings: overrideSettings,
+        loraName: loraName,
+        loraWeight: loraWeight,
+        initImage: initImage ?? this.initImage,
+        initImageStrength: initImageStrength,
+        editPrompt: editPrompt,
+        secondImage: secondImage ?? this.secondImage,
+        referenceResolution: referenceResolution,
+        transparentBackground: transparentBackground,
+      );
+
+  /// The same request with [editPrompt] as its prompt.
+  Txt2ImgParams asEditRequest() => _with(prompt: editPrompt ?? prompt);
+
+  /// The same request with [prompt] as its prompt.
+  Txt2ImgParams withPrompt(String prompt) => _with(prompt: prompt);
+
+  /// The same request with [image] as its reference picture.
+  Txt2ImgParams withInitImage(Uint8List image) => _with(initImage: image);
+
+  /// The same request with [image] as its second reference picture.
+  Txt2ImgParams withSecondImage(Uint8List image) => _with(secondImage: image);
+
+  /// Body for A1111's `/sdapi/v1/img2img`: the text-to-image fields without
+  /// hires-fix, plus the reference picture.
+  Map<String, dynamic> toImg2ImgJson() {
+    final json = toJson()
+      ..remove('enable_hr')
+      ..remove('hr_scale')
+      ..remove('hr_upscaler');
+    json['init_images'] = [base64Encode(initImage!)];
+    json['denoising_strength'] = initImageStrength.clamp(0.05, 1.0);
+    // 1 = crop and resize, so the picture keeps its proportions.
+    json['resize_mode'] = 1;
+    return json;
+  }
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{
@@ -432,14 +550,16 @@ class ImageGenerationService {
           _fetchSchedulers(serverUrl, headers: headers),
         ]);
       }
+      final useInit = params.initImage != null;
       final body = sanitizeForA1111(
-        params.toJson(),
+        useInit ? params.toImg2ImgJson() : params.toJson(),
         samplers: _samplers,
         schedulers: _schedulers,
       );
       final res = await _client
           .post(
-            Uri.parse('$serverUrl/sdapi/v1/txt2img'),
+            Uri.parse(
+                '$serverUrl/sdapi/v1/${useInit ? 'img2img' : 'txt2img'}'),
             headers: allHeaders,
             body: jsonEncode(body),
           )
@@ -448,7 +568,8 @@ class ImageGenerationService {
       progressTimer?.cancel();
 
       if (res.statusCode != 200) {
-        throw Exception('txt2img failed: HTTP ${res.statusCode} — ${res.body}');
+        throw Exception(
+            '${useInit ? 'img2img' : 'txt2img'} failed: HTTP ${res.statusCode} — ${res.body}');
       }
 
       final data = jsonDecode(res.body);
@@ -485,7 +606,11 @@ class ImageGenerationService {
       } catch (_) {}
 
       return GeneratedImage(
-          bytes: imageBytes, info: info, seed: seed, allImages: allImageBytes);
+          bytes: imageBytes,
+          info: info,
+          seed: seed,
+          usedInitImage: useInit,
+          allImages: allImageBytes);
     } finally {
       progressTimer?.cancel();
       _isGenerating = false;

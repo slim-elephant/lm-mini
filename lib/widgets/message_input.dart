@@ -1,3 +1,5 @@
+import '../agent/agent_task.dart';
+import 'agent_plan_card.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -185,6 +187,94 @@ class _MessageInputState extends State<MessageInput> {
       message: newValue ? l10n.codeSandboxEnabled : l10n.codeSandboxDisabled,
       icon: Icons.terminal_rounded,
       accent: newValue ? _sandboxAccent : Theme.of(context).colorScheme.outline,
+    );
+  }
+
+  /// Task mode chip: shown whenever tools are on.
+  bool get _canShowAgent => widget.settings?.enableToolUse == true;
+
+  bool get _isAgentActive =>
+      _canShowAgent && (widget.settings?.agentMode ?? false);
+
+  void _toggleAgent() {
+    final newValue = !_isAgentActive;
+    final settingsProvider = context.read<SettingsProvider>();
+    settingsProvider.updateSettings(
+        settingsProvider.settings.copyWith(agentMode: newValue));
+    final l10n = AppLocalizations.of(context);
+    GlassToast.show(
+      context,
+      message: newValue ? l10n.agentModeEnabled : l10n.agentModeDisabled,
+      icon: Icons.checklist_rounded,
+      accent: newValue
+          ? agentAccent(Theme.of(context).brightness)
+          : Theme.of(context).colorScheme.outline,
+    );
+  }
+
+  /// The colours of the composer: in Task mode its accent replaces the
+  /// theme's primary, so the send button, the icons, the cursor and the
+  /// field's border all change together.
+  ColorScheme _composerScheme(ColorScheme base) {
+    if (!_isAgentActive) return base;
+    final accent = agentAccent(base.brightness);
+    return base.copyWith(
+      primary: accent,
+      onPrimary: Colors.black.withValues(alpha: 0.88),
+      primaryContainer: accent.withValues(alpha: 0.22),
+      onPrimaryContainer: accent,
+    );
+  }
+
+  /// The Task switch: a pill of its own, apart from the tool chips.
+  Widget _taskPill(ColorScheme colorScheme, {bool showLabel = true}) {
+    final l10n = AppLocalizations.of(context);
+    final active = _isAgentActive;
+    final accent = agentAccent(colorScheme.brightness);
+    final fg = active ? accent : colorScheme.onSurfaceVariant;
+    return Tooltip(
+      message: l10n.agentMode,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: widget.isLoading ? null : _toggleAgent,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: EdgeInsets.symmetric(
+              horizontal: showLabel ? 10 : 7,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: active ? accent.withValues(alpha: 0.18) : null,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: active
+                    ? accent.withValues(alpha: 0.7)
+                    : colorScheme.outline.withValues(alpha: 0.35),
+                width: active ? 1.4 : 1,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.checklist_rounded, size: 16, color: fg),
+                if (showLabel) ...[
+                  const SizedBox(width: 5),
+                  Text(
+                    l10n.agentMode,
+                    style: TextStyle(
+                      color: fg,
+                      fontSize: 12.5,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1864,10 +1954,21 @@ class _MessageInputState extends State<MessageInput> {
       if (idx >= 0) start = idx + 1;
     }
 
+    // A task's browser saves every view of a page, but only the newest is
+    // sent whole (see trimAgentToolResults): count the older ones as sent.
+    final shown = messages.skip(start).toList();
+    final lastPageView = shown.lastIndexWhere(
+        (m) => m.role == 'tool' && isAgentPageView(m.content));
     return ContextUsage.used(
       messages: [
-        for (final message in messages.skip(start))
-          _contextUsageMessage(message),
+        for (var i = 0; i < shown.length; i++)
+          if (i < lastPageView &&
+              shown[i].role == 'tool' &&
+              shown[i].content.length > 260 &&
+              isAgentPageView(shown[i].content))
+            ContextUsageMessage(content: shown[i].content.substring(0, 260))
+          else
+            _contextUsageMessage(shown[i]),
       ],
       systemPrompt: widget.settings!.systemPrompt,
       draft: _controller.text,
@@ -1909,7 +2010,7 @@ class _MessageInputState extends State<MessageInput> {
     final usedContext = _calculateUsedContext();
     final maxContext = _getMaxContextLength();
     final contextPercentage = maxContext > 0 ? (usedContext / maxContext) : 0.0;
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = _composerScheme(Theme.of(context).colorScheme);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final panelColor = isDark
         ? colorScheme.surface.withValues(alpha: 0.05)
@@ -1917,8 +2018,9 @@ class _MessageInputState extends State<MessageInput> {
     final inputFillColor = isDark
         ? colorScheme.surfaceVariant.withValues(alpha: 0.35)
         : colorScheme.surface.withValues(alpha: 0.55);
-    final outlineColor =
-        colorScheme.outline.withValues(alpha: isDark ? 0.2 : 0.3);
+    final outlineColor = _isAgentActive
+        ? colorScheme.primary.withValues(alpha: 0.55)
+        : colorScheme.outline.withValues(alpha: isDark ? 0.2 : 0.3);
     final hintColor = colorScheme.onSurfaceVariant.withValues(alpha: 0.7);
     final textColor = colorScheme.onSurface;
     final l10n = AppLocalizations.of(context);
@@ -2141,10 +2243,22 @@ class _MessageInputState extends State<MessageInput> {
                           style: TextStyle(color: textColor),
                           cursorColor: colorScheme.primary,
                           decoration: InputDecoration(
-                            hintText: l10n.typeMessageHint,
+                            hintText: _isAgentActive
+                                ? l10n.agentHint
+                                : l10n.typeMessageHint,
                             hintStyle: TextStyle(color: hintColor),
                             filled: true,
                             fillColor: inputFillColor,
+                            prefixIcon: _canShowAgent
+                                ? Padding(
+                                    padding: const EdgeInsets.only(
+                                        left: 8, right: 4),
+                                    child: _taskPill(colorScheme,
+                                        showLabel: _isAgentActive),
+                                  )
+                                : null,
+                            prefixIconConstraints: const BoxConstraints(
+                                minWidth: 0, minHeight: 0),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(24),
                               borderSide: BorderSide(color: outlineColor),
@@ -2156,8 +2270,8 @@ class _MessageInputState extends State<MessageInput> {
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(24),
                               borderSide: BorderSide(
-                                  color: colorScheme.primary
-                                      .withValues(alpha: 0.4),
+                                  color: colorScheme.primary.withValues(
+                                      alpha: _isAgentActive ? 0.9 : 0.4),
                                   width: 2),
                             ),
                             contentPadding: const EdgeInsets.symmetric(
@@ -2270,9 +2384,10 @@ class _MessageInputState extends State<MessageInput> {
                       onPressed: widget.isLoading
                           ? (widget.onStopGeneration ?? () {})
                           : (_hasSendableContent ? _sendMessage : null),
-                      backgroundColor:
-                          widget.isLoading ? colorScheme.primary : null,
-                      foregroundColor: widget.isLoading
+                      backgroundColor: widget.isLoading || _isAgentActive
+                          ? colorScheme.primary
+                          : null,
+                      foregroundColor: widget.isLoading || _isAgentActive
                           ? Colors.black.withValues(alpha: 0.88)
                           : null,
                       child: widget.isLoading
@@ -2569,7 +2684,9 @@ class _MessageInputState extends State<MessageInput> {
               // Flat fill + purple shine on TOP of the fill (foregroundPainter).
               CustomPaint(
                 foregroundPainter: ComposerShineBorder(
-                  color: isDark ? const Color(0xFF9B87F5) : colorScheme.primary,
+                  color: isDark && !_isAgentActive
+                      ? const Color(0xFF9B87F5)
+                      : colorScheme.primary,
                   radius: 20,
                 ),
                 child: Container(
@@ -2588,7 +2705,9 @@ class _MessageInputState extends State<MessageInput> {
                           Padding(
                             padding: const EdgeInsets.only(top: 10),
                             child: Icon(
-                              Icons.auto_awesome_rounded,
+                              _isAgentActive
+                                  ? Icons.checklist_rounded
+                                  : Icons.auto_awesome_rounded,
                               size: 18,
                               color:
                                   colorScheme.primary.withValues(alpha: 0.85),
@@ -2604,7 +2723,9 @@ class _MessageInputState extends State<MessageInput> {
                                     TextStyle(color: textColor, fontSize: 15),
                                 cursorColor: colorScheme.primary,
                                 decoration: InputDecoration(
-                                  hintText: l10n.typeMessageHint,
+                                  hintText: _isAgentActive
+                                      ? l10n.agentHint
+                                      : l10n.typeMessageHint,
                                   hintStyle: TextStyle(color: hintColor),
                                   border: InputBorder.none,
                                   isDense: true,
@@ -2634,6 +2755,12 @@ class _MessageInputState extends State<MessageInput> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
+                          // Task is a mode of the composer, not a tool: its
+                          // switch stays put while the tool chips scroll.
+                          if (_canShowAgent) ...[
+                            _taskPill(colorScheme),
+                            const SizedBox(width: 8),
+                          ],
                           Expanded(
                             child: SingleChildScrollView(
                               scrollDirection: Axis.horizontal,

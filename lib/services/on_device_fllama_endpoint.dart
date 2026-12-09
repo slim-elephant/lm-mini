@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:ffi' as ffi;
 import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:fllama/fllama.dart' as fllama;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../models/local_model_spec.dart';
 import '../utils/chat_template_thinking.dart';
 import '../utils/fllama_cpu_support.dart';
+import '../utils/native_model_guard.dart';
 import 'llm_endpoint.dart';
 import 'local_model_download_service.dart';
 import 'device_capability_service.dart';
@@ -28,6 +31,54 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
   /// Outstanding fllama request id, so we can call
   /// [fllama.fllamaCancelInference] when the user taps Stop.
   int? _activeRequestId;
+
+  /// Every request still generating, on any endpoint.
+  static final Set<int> _running = <int>{};
+
+  static const _deviceChannel =
+      MethodChannel('net.neuro9.lmmini/device_capability');
+  static bool _toldAndroid = false;
+
+  /// Tells the Android side that llama.cpp runs in this process, so the
+  /// process is not kept once the app's screen is gone (see
+  /// `MainActivity.exitIfUnused` for why it must not be reused).
+  static Future<void> _markInferenceUsed() async {
+    if (_toldAndroid || !Platform.isAndroid) return;
+    _toldAndroid = true;
+    try {
+      await _deviceChannel.invokeMethod<void>('markOnDeviceInferenceUsed');
+    } catch (e) {
+      debugPrint('OnDeviceFllama: could not mark inference used: $e');
+    }
+  }
+
+  /// Stops every running generation at once, in native code, without
+  /// waiting. Called when the Flutter engine is going away.
+  ///
+  /// This only saves battery: fllama notices a cancel when the model has
+  /// been silent for a second, so a fast generation runs on to its end.
+  /// What keeps a leftover generation from crashing the next start is the
+  /// Android side ending the process (`MainActivity.exitIfUnused`).
+  ///
+  /// The normal cancel posts a message to fllama's helper isolate, which no
+  /// longer runs by then, so the native function is called directly.
+  static void cancelAllNow() {
+    if (_running.isEmpty) return;
+    final ids = _running.toList();
+    _running.clear();
+    if (!Platform.isAndroid || !FllamaCpuSupport.isSupported) return;
+    try {
+      final cancel = ffi.DynamicLibrary.open('libfllama.so').lookupFunction<
+          ffi.Void Function(ffi.Int),
+          void Function(int)>('fllama_inference_cancel');
+      for (final id in ids) {
+        cancel(id);
+      }
+      debugPrint('OnDeviceFllama: stopped ${ids.length} generation(s) at exit');
+    } catch (e) {
+      debugPrint('OnDeviceFllama: could not stop generations at exit: $e');
+    }
+  }
 
   OnDeviceFllamaEndpoint(this.spec);
 
@@ -131,6 +182,17 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
         await controller.close();
         return;
       }
+      // Not a model at all (an error page saved as the file, or a download
+      // that never got going): say so instead of handing it to llama.cpp.
+      final fileProblem = ggufFileProblem(path);
+      if (fileProblem != null) {
+        controller.addError(StateError(
+          '"${spec.displayName}" can\'t be loaded: its file is $fileProblem. '
+          'Delete it and download it again in On-Device Models.',
+        ));
+        await controller.close();
+        return;
+      }
       // A model that doesn't fit makes llama.cpp's failed-load cleanup crash
       // the app natively, so refuse it in Dart first.
       if (Platform.isAndroid) {
@@ -205,6 +267,7 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
       // reply once we know the model didn't write its own.
       var thinkDecided = !prefixThink;
       try {
+        await _markInferenceUsed();
         final reqId = await fllama.fllamaChat(request, (response, _, done) {
           if (controller.isClosed) return;
           if (!thinkDecided) {
@@ -220,11 +283,16 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
             previous = response;
           }
           if (done) {
+            final finished = _activeRequestId;
+            if (finished != null) _running.remove(finished);
             _activeRequestId = null;
             controller.close();
           }
         });
-        _activeRequestId = reqId;
+        if (!controller.isClosed) {
+          _activeRequestId = reqId;
+          _running.add(reqId);
+        }
       } catch (e, st) {
         if (!controller.isClosed) {
           controller.addError(e, st);
@@ -243,6 +311,7 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
       try {
         fllama.fllamaCancelInference(id);
       } catch (_) {/* native may not expose cancel on every platform */}
+      _running.remove(id);
       _activeRequestId = null;
     }
   }

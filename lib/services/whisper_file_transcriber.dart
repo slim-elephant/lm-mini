@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,8 @@ import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 import '../models/transcription_segment.dart';
 import '../utils/whisper_languages.dart';
 import '../utils/whisper_transcript_stabilizer.dart';
+import '../utils/native_model_guard.dart';
+import 'speech_worker_guard.dart';
 import 'whisper_model_manager.dart';
 
 typedef TranscriptionProgressCallback = void Function(
@@ -43,6 +46,11 @@ class WhisperFileTranscriber {
     required String language,
     required bool wordTimestamps,
   }) async {
+    // 32-bit phones: no native speech code is touched at all.
+    if (!kIsWeb && Platform.isAndroid && is32BitAndroid) {
+      lastLoadProblem = k32BitSpeechMessage;
+      return false;
+    }
     if (!await WhisperModelManager.instance.isModelReady()) return false;
     if (!await WhisperModelManager.instance.ensureVadModel()) return false;
 
@@ -71,6 +79,12 @@ class WhisperFileTranscriber {
     if (_vad == null) {
       final vadPath = await WhisperModelManager.instance.resolveVadModelPath();
       if (vadPath == null) return false;
+      if (vadLoadProblem(vadPath) != null) {
+        debugPrint('WhisperFileTranscriber: voice detector model is damaged');
+        lastLoadProblem = 'The voice detector model is damaged. Open voice '
+            'input once to download it again.';
+        return false;
+      }
       _vad = sherpa.VoiceActivityDetector(
         config: sherpa.VadModelConfig(
           sileroVad: sherpa.SileroVadModelConfig(
@@ -318,6 +332,10 @@ class WhisperFileTranscriber {
     return const _DecodeResult(text: '');
   }
 
+  /// Why the last load was refused, for the screen to show. Null after a
+  /// load that worked.
+  String? lastLoadProblem;
+
   Future<bool> _spawnWorker({
     required String language,
     required bool wordTimestamps,
@@ -325,22 +343,23 @@ class WhisperFileTranscriber {
     final paths = await WhisperModelManager.instance.resolveModelPaths();
     if (paths == null) return false;
 
-    final initPort = ReceivePort();
-    _workerIsolate = await Isolate.spawn(
+    lastLoadProblem = await whisperLoadProblem(paths);
+    if (lastLoadProblem != null) {
+      debugPrint('WhisperFileTranscriber not loaded: $lastLoadProblem');
+      return false;
+    }
+
+    final worker = await spawnSpeechWorker(
       _workerEntryPoint,
-      [
-        initPort.sendPort,
-        paths.encoder,
-        paths.decoder,
-        paths.tokens,
-        2,
-        language,
-        wordTimestamps,
-      ],
+      [paths.encoder, paths.decoder, paths.tokens, 2, language, wordTimestamps],
+      debugName: 'whisper file',
     );
-    final initResult = await initPort.first as List<dynamic>;
-    initPort.close();
-    _workerSendPort = initResult[0] as SendPort;
+    if (worker == null) {
+      lastLoadProblem = 'The speech model could not be loaded.';
+      return false;
+    }
+    _workerIsolate = worker.isolate;
+    _workerSendPort = worker.port;
     return true;
   }
 

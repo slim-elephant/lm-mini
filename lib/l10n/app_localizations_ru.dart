@@ -3571,6 +3571,16 @@ class AppLocalizationsRu extends AppLocalizations {
       'Насколько длинным может быть один ответ. Выше = длиннее (и дольше ждать).';
 
   @override
+  String maxTokensOverContextWarning(String context) {
+    return 'Это больше контекста $context, который может использовать модель. Сообщение и ответ должны поместиться вместе, поэтому держите значение заметно ниже $context.';
+  }
+
+  @override
+  String loadedContextDiffers(String loaded) {
+    return 'LM Studio загрузила эту модель с контекстом $loaded. Перезагрузите её, чтобы применить настройку.';
+  }
+
+  @override
   String get contextWindow => 'Контекстное окно';
 
   @override
@@ -7102,6 +7112,452 @@ class AppLocalizationsRu extends AppLocalizations {
   String get personaExpressionsTitle => 'Выражения';
 
   @override
+  String get appearancePersonaSection => 'Персона';
+
+  @override
+  String get outfitStoryAskShort => 'Спрашивать';
+
+  @override
+  String get outfitStoryAutoShort => 'Автоматически';
+
+  @override
+  String chatOutfitChanged(String name) {
+    return 'Теперь в наряде: $name';
+  }
+
+  @override
+  String get chatOutfitChangedDefault => 'Снова наряд по умолчанию';
+
+  @override
+  String get chatOutfitUndo => 'Отменить';
+
+  @override
+  String chatOutfitWants(String persona, String outfit) {
+    return '$persona хочет новый наряд: $outfit';
+  }
+
+  @override
+  String get chatOutfitCreate => 'Создать';
+
+  @override
+  String chatOutfitCreating(String outfit) {
+    return 'Создаётся $outfit…';
+  }
+
+  @override
+  String chatWardrobeTitle(String name) {
+    return 'Наряды: $name';
+  }
+
+  @override
+  String get appearanceOutfitFromStory => 'Смена наряда';
+
+  @override
+  String get appearanceOutfitFromStorySubtitle =>
+      'Персонаж переодевается, когда этого требует история';
+
+  @override
+  String get outfitStoryOff => 'Выкл.';
+
+  @override
+  String get outfitStoryAsk => 'Спрашивать о новых';
+
+  @override
+  String get outfitStoryAuto => 'Создавать новые';
+
+  @override
+  String get appearanceSendLook => 'Показывать персонажу его внешний вид';
+
+  @override
+  String get appearanceSendLookSubtitle =>
+      'Передаёт изображение персонажа модели ИИ. Модели со зрением получают его в начале чата и при смене наряда';
+
+  @override
+  String get spriteGenerateFullBodyOutfitHelp =>
+      'С головы до ног. Если выключено, сохраняется кадр набора по умолчанию.';
+
+  @override
+  String get personaOutfitExpressions => 'Какие выражения создать';
+
+  @override
+  String get personaOutfitNeutralOnly => 'Только наряд';
+
+  @override
+  String get personaOutfitSamePoses => 'Те же позы, что в наборе по умолчанию';
+
+  @override
+  String get personaOutfitSamePosesHelp =>
+      'Каждое выражение по умолчанию переодевается. Отключите для новых поз в этом наряде.';
+
+  @override
+  String get spriteGenerateFullBody => 'В полный рост';
+
+  @override
+  String get spriteGenerateFullBodyHelp =>
+      'С головы до ног. Если выключено, кадр как у собственного изображения персонажа.';
+
+  @override
+  String get spriteJobsBusy =>
+      'Что-то уже создаётся. Дождитесь окончания или сначала остановите.';
+
+  @override
+  String get spriteJobsQueued =>
+      'Добавлено в очередь. Начнётся, когда закончится текущая генерация.';
+
+  @override
+  String get spriteRegenerateWordsLabel => 'Выражение и поза';
+
+  @override
+  String get spriteRegenerateWordsHelp =>
+      'Измените слова, чтобы получить другой результат только для этого изображения.';
+
+  @override
+  String spriteJobsWaiting(int count) {
+    return 'Ещё в очереди: $count';
+  }
+
+  @override
+  String get spriteJobsScene => 'Создаётся сцена…';
+
+  @override
+  String get spriteJobsSceneDone => 'Сцена готова';
+
+  @override
+  String get personaOutfitsTitle => 'Наряды';
+
+  @override
+  String get personaLookTitle => 'Вид в чате';
+
+  @override
+  String personaExpressionsCountOf(int have, int total) {
+    return '$have из $total';
+  }
+
+  @override
+  String get personaSceneShort => 'Картинка за чатами этого персонажа';
+
+  @override
+  String get personaExpressionsAvatarFramingHelp =>
+      'Приблизить маленький аватар к лицу';
+
+  @override
+  String get personaExpressionsAbout => 'О выражениях';
+
+  @override
+  String get spriteGenerateKeepHead => 'Держать голову на месте';
+
+  @override
+  String get spriteGenerateKeepHeadHelp =>
+      'Нужно, чтобы одно кадрирование аватара подходило ко всем выражениям. Отключите для более свободных поз и языка тела.';
+
+  @override
+  String get spritePromptFreePose =>
+      'Лицо и свободная поза (модели редактирования)';
+
+  @override
+  String get spriteJobsStop => 'Остановить создание';
+
+  @override
+  String get imageServerInvalidAddress =>
+      'Адрес указан неверно. Он должен выглядеть так: http://192.168.1.50:8188';
+
+  @override
+  String get imageServerUnreachable =>
+      'По этому адресу сервер недоступен. Проверьте, что он запущен и находится в той же сети, или нажмите «Найти в сети».';
+
+  @override
+  String get imageServerOtherProblem =>
+      'По этому адресу что-то ответило, но не как сервер изображений этого типа. Проверьте бэкенд и порт.';
+
+  @override
+  String get imageServerFind => 'Найти в сети';
+
+  @override
+  String get imageServerScanning => 'Поиск в вашей сети…';
+
+  @override
+  String get imageServerNoneFound =>
+      'ComfyUI или AUTOMATIC1111 не найдены. Проверьте, что сервер запущен с параметром --listen, чтобы другие устройства могли к нему подключиться.';
+
+  @override
+  String get imageServerThisComputer => 'Этот компьютер';
+
+  @override
+  String get imageServerNeedsLogin => 'Нужен вход';
+
+  @override
+  String get spriteGenerateSmall => 'Меньше и быстрее';
+
+  @override
+  String get spriteGenerateSmallHelp =>
+      'Примерно вдвое быстрее на изображение, чуть менее чётко.';
+
+  @override
+  String get spriteJobsStarted =>
+      'Создаётся в фоне. Можно продолжать пользоваться приложением.';
+
+  @override
+  String spriteJobsProgress(int done, int total) {
+    return '$done из $total выражений';
+  }
+
+  @override
+  String spriteJobsFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Не удалось создать $count выражения',
+      many: 'Не удалось создать $count выражений',
+      few: 'Не удалось создать $count выражения',
+      one: 'Не удалось создать 1 выражение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get spriteGenerateAppearanceNeeded =>
+      'Опишите внешность персонажа или начните с изображения.';
+
+  @override
+  String get spriteGenerateAppearanceOptional =>
+      'Необязательно. Изображение уже показывает внешность.';
+
+  @override
+  String get spriteGeneratePoses => 'Менять и позу';
+
+  @override
+  String get spriteGeneratePosesHelp =>
+      'Руки и тело следуют настроению. Голова остаётся на месте.';
+
+  @override
+  String get personaOutfitDefault => 'По умолчанию';
+
+  @override
+  String get personaOutfitNew => 'Новый наряд';
+
+  @override
+  String get personaOutfitPicture => 'Использовать изображение одежды';
+
+  @override
+  String get personaOutfitPictureHelp =>
+      'Наряд берётся с этого изображения. Текст выше необязателен.';
+
+  @override
+  String get personaOutfitPreviewButton => 'Предпросмотр';
+
+  @override
+  String get personaOutfitPreviewMaking => 'Создаётся предпросмотр…';
+
+  @override
+  String get personaOutfitPreviewHelp =>
+      'Нравится? Используйте его, затем выберите выражения.';
+
+  @override
+  String get personaOutfitPreviewChange => 'Что изменить (необязательно)';
+
+  @override
+  String get personaOutfitPreviewChangeHint =>
+      'например, длиннее рукава, руки на бёдрах';
+
+  @override
+  String get personaOutfitPreviewUse => 'Использовать';
+
+  @override
+  String get personaOutfitPreviewStale =>
+      'Нажмите «Перегенерировать», чтобы применить изменения.';
+
+  @override
+  String get personaOutfitName => 'Название';
+
+  @override
+  String get personaOutfitNameHint => 'Вечер, Доспехи, Пляж…';
+
+  @override
+  String get personaOutfitDescription => 'Одежда';
+
+  @override
+  String get personaOutfitDescriptionHint =>
+      'элегантное красное вечернее платье';
+
+  @override
+  String get personaOutfitNeedsPicture =>
+      'Сначала добавьте нейтральное выражение или аватар, чтобы было кого одевать.';
+
+  @override
+  String get personaOutfitDelete => 'Удалить наряд';
+
+  @override
+  String personaOutfitDeleteConfirm(String name) {
+    return 'Удалить наряд $name и его выражения?';
+  }
+
+  @override
+  String get spritePromptsTitle => 'Промпты выражений';
+
+  @override
+  String get spritePromptsSubtitle =>
+      'Инструкции для создания выражений, поз и нарядов';
+
+  @override
+  String get spritePromptsHelp =>
+      'Слова в фигурных скобках подставляются для каждого изображения. Белый фон добавляется, когда включено «Убрать фон». Очистите поле, чтобы вернуть значение по умолчанию.';
+
+  @override
+  String get spritePromptFace => 'Только лицо (модели редактирования)';
+
+  @override
+  String get spritePromptPose => 'Лицо и поза (модели редактирования)';
+
+  @override
+  String get spritePromptPortrait => 'Из аватара (модели редактирования)';
+
+  @override
+  String get spritePromptOutfit => 'Наряд (модели редактирования)';
+
+  @override
+  String get spritePromptOutfitPose =>
+      'Наряд с новой позой (модели редактирования)';
+
+  @override
+  String get spritePromptDescription => 'Другие модели';
+
+  @override
+  String get teaserSpritesTitle => 'Персонажи, которые реагируют';
+
+  @override
+  String get teaserSpritesPoint1 =>
+      'Создайте полный набор выражений и поз из одного изображения';
+
+  @override
+  String get teaserSpritesPoint2 => 'Оденьте того же персонажа в новые наряды';
+
+  @override
+  String get teaserSpritesPoint3 => 'Создайте сцену за чатом';
+
+  @override
+  String get teaserSpritesDemoMsg1 => 'Меня взяли на работу!';
+
+  @override
+  String get teaserSpritesDemoMsg2 => 'Нашу поездку отменили.';
+
+  @override
+  String get teaserSpritesChipExpressions => 'Выражения';
+
+  @override
+  String get teaserSpritesChipOutfits => 'Наряды';
+
+  @override
+  String get teaserSpritesChipScenes => 'Сцены';
+
+  @override
+  String get premiumCharacterSprites => 'Спрайты персонажей';
+
+  @override
+  String get premiumCharacterSpritesTagline => 'Выражения, наряды и сцены';
+
+  @override
+  String get premiumCharacterSpritesDescription =>
+      'Создавайте выражения, позы, наряды и сцены для персонажа из одного изображения на своём сервере изображений.';
+
+  @override
+  String get personaSceneTitle => 'Сцена';
+
+  @override
+  String get personaSceneSubtitle =>
+      'Картинка за чатами этого персонажа. Обои, выбранные для отдельного чата, имеют приоритет.';
+
+  @override
+  String get personaSceneChoose => 'Выбрать картинку';
+
+  @override
+  String get personaSceneGenerateTitle => 'Создать сцену';
+
+  @override
+  String get personaScenePrompt => 'Опишите место';
+
+  @override
+  String get spriteGenerateFromPicture => 'Начинать с изображения персонажа';
+
+  @override
+  String get spriteGenerateFromPictureHelp =>
+      'Сохраняет одно лицо и одежду во всех выражениях.';
+
+  @override
+  String get spriteGenerateRemoveBackground => 'Убрать фон';
+
+  @override
+  String get spriteGeneratePictureIgnored =>
+      'Сервер изображений не смог использовать картинку персонажа, поэтому эти созданы только по описанию.';
+
+  @override
+  String get appearanceSpriteAutoGenerate =>
+      'Создавать недостающие выражения во время чата';
+
+  @override
+  String get appearanceSpriteAutoGenerateSubtitle =>
+      'Pro · После ответа с новым настроением сервер изображений создаёт это выражение';
+
+  @override
+  String spritePanelCreating(String label) {
+    return 'Создаётся $label…';
+  }
+
+  @override
+  String get characterCardAddExpressionsTitle => 'Добавить выражения?';
+
+  @override
+  String characterCardAddExpressionsBody(String name) {
+    return 'Лицо $name может меняться в зависимости от настроения каждого ответа. Импортируйте набор спрайтов или создайте его сейчас.';
+  }
+
+  @override
+  String get characterCardAddExpressionsLater => 'Не сейчас';
+
+  @override
+  String get appearanceSpriteSize => 'Размер спрайта';
+
+  @override
+  String get appearanceSpritePosition => 'Положение спрайта';
+
+  @override
+  String get spriteSizeSmall => 'Маленький';
+
+  @override
+  String get spriteSizeMedium => 'Средний';
+
+  @override
+  String get spriteSizeLarge => 'Большой';
+
+  @override
+  String get spritePositionLeft => 'Слева';
+
+  @override
+  String get spritePositionCenter => 'По центру';
+
+  @override
+  String get spritePositionRight => 'Справа';
+
+  @override
+  String get personaExpressionsAvatarFraming =>
+      'Кадрирование аватара в сообщениях';
+
+  @override
+  String get personaExpressionsNone => 'Пока нет';
+
+  @override
+  String personaExpressionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count выражения',
+      many: '$count выражений',
+      few: '$count выражения',
+      one: '1 выражение',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get personaExpressionsSubtitle =>
       'Изображения персонажа, которые меняются вместе с настроением ответа. Назовите файлы по выражению, например joy.png или anger.png, или импортируйте zip со спрайтами SillyTavern.';
 
@@ -7571,6 +8027,16 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get newPersonaLabel => 'Новый персонаж';
+
+  @override
+  String get personaReorderTitle => 'Порядок персон';
+
+  @override
+  String get personaReorderHelp =>
+      'Перетащите персону, чтобы изменить её место на главном экране.';
+
+  @override
+  String get personaReorderButton => 'Порядок';
 
   @override
   String get fabChatLabel => 'Чат';
@@ -8086,4 +8552,104 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get teaserStoragePoint3 =>
       'Выбирайте, что удалить: самое большое — сверху';
+
+  @override
+  String get agentMode => 'Задача';
+
+  @override
+  String get agentModeEnabled =>
+      'Режим задачи включён: модель планирует и работает по шагам';
+
+  @override
+  String get agentModeDisabled => 'Режим задачи выключен';
+
+  @override
+  String get agentTaskTitle => 'Задача';
+
+  @override
+  String get agentTasksTitle => 'Задачи в этом чате';
+
+  @override
+  String get agentHint => 'Опишите задачу…';
+
+  @override
+  String get agentWorking => 'Работаю…';
+
+  @override
+  String get agentFinished => 'Готово';
+
+  @override
+  String get agentStopped => 'Остановлено';
+
+  @override
+  String agentBrowserOpening(String site) {
+    return 'Открываю $site';
+  }
+
+  @override
+  String agentBrowserSearching(String query) {
+    return 'Ищу $query';
+  }
+
+  @override
+  String agentBrowserClicking(String label) {
+    return 'Нажимаю $label';
+  }
+
+  @override
+  String get agentBrowserClickingPlain => 'Нажимаю';
+
+  @override
+  String agentBrowserTyping(String text) {
+    return 'Ввожу $text';
+  }
+
+  @override
+  String get agentBrowserScrolling => 'Прокручиваю';
+
+  @override
+  String get agentBrowserReading => 'Читаю страницу';
+
+  @override
+  String get agentBrowserTakeOver =>
+      'Здесь можно пользоваться страницей самому, например чтобы войти.';
+
+  @override
+  String get agentBrowserDone =>
+      'Задача завершена. Закройте браузер, когда закончите.';
+
+  @override
+  String get agentBrowserOpenExternal => 'Открыть в браузере';
+
+  @override
+  String get agentBrowserSmaller => 'Уменьшить';
+
+  @override
+  String get agentBrowserLarger => 'Увеличить';
+
+  @override
+  String agentBrowsedPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Открыто $count страницы',
+      many: 'Открыто $count страниц',
+      few: 'Открыто $count страницы',
+      one: 'Открыта 1 страница',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String agentBrowsedActions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count действия',
+      many: '$count действий',
+      few: '$count действия',
+      one: '1 действие',
+    );
+    return '$_temp0';
+  }
 }

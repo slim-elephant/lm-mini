@@ -105,29 +105,63 @@ String? normalizeExpressionLabel(String raw) {
 /// Result of pulling the hidden expression tag out of a reply.
 class ExpressionTagResult {
   final String cleanContent;
+
+  /// The reply's final expression: the last valid tag. A reply may change
+  /// expression part-way, and the sprite ends on where the mood landed.
   final String? expression;
 
-  const ExpressionTagResult(this.cleanContent, this.expression);
+  /// Every valid tag in order, without immediate repeats.
+  final List<String> expressions;
+
+  const ExpressionTagResult(
+    this.cleanContent,
+    this.expression, [
+    this.expressions = const [],
+  ]);
 }
 
 final RegExp _kExpressionTag =
     RegExp(r'\[EXPRESSION:\s*([^\]\n]{1,40})\]', caseSensitive: false);
+final RegExp _kExpressionTagLine = RegExp(
+    r'\[EXPRESSION:\s*[^\]\n]{1,40}\][ \t]*\n?',
+    caseSensitive: false);
 final RegExp _kTruncatedExpressionTag =
     RegExp(r'\[EXPRESSION:?[^\]\n]{0,40}$', caseSensitive: false);
 
-/// Removes every `[EXPRESSION: …]` tag and returns the first valid label.
-/// A tag cut off at the end of the output is removed too.
+/// Removes every `[EXPRESSION: …]` tag and returns the valid labels; the
+/// last one is the reply's expression. A tag cut off at the end of the
+/// output is removed too.
 ExpressionTagResult extractExpressionTag(String content) {
   if (!content.toUpperCase().contains('[EXPRESSION')) {
     return ExpressionTagResult(content, null);
   }
+  final labels = <String>[];
+  for (final match in _kExpressionTag.allMatches(content)) {
+    final label = normalizeExpressionLabel(match.group(1) ?? '');
+    if (label != null && (labels.isEmpty || labels.last != label)) {
+      labels.add(label);
+    }
+  }
+  // A tag on its own line takes that line with it, so a mid-reply tag
+  // doesn't leave a blank line behind.
+  var clean = content.replaceAll(_kExpressionTagLine, '');
+  clean = clean.replaceFirst(_kTruncatedExpressionTag, '');
+  return ExpressionTagResult(
+    clean.trim(),
+    labels.isEmpty ? null : labels.last,
+    labels,
+  );
+}
+
+/// The most recent complete, valid tag in a reply that is still streaming,
+/// so the sprite can change as the text arrives. Null when there is none.
+String? latestExpressionTag(String content) {
+  if (!content.contains('[')) return null;
   String? label;
   for (final match in _kExpressionTag.allMatches(content)) {
-    label ??= normalizeExpressionLabel(match.group(1) ?? '');
+    label = normalizeExpressionLabel(match.group(1) ?? '') ?? label;
   }
-  var clean = content.replaceAll(_kExpressionTag, '');
-  clean = clean.replaceFirst(_kTruncatedExpressionTag, '');
-  return ExpressionTagResult(clean.trim(), label);
+  return label;
 }
 
 /// Display-only cleanup while a reply streams in: hides complete tags and a
@@ -151,8 +185,9 @@ String stripExpressionTagsForDisplay(String text) {
 String expressionSystemInstruction(List<String> labels) =>
     '\n\n$_kExpressionInstructionMarker Start each reply with a hidden tag '
     '[EXPRESSION: label] naming your current facial expression, using exactly '
-    'one of: ${labels.join(', ')}. Then write the reply. Never mention or '
-    'explain the tag.';
+    'one of: ${labels.join(', ')}. Then write the reply. If your expression '
+    'changes later in the reply, put a new tag at the start of that '
+    'paragraph. Never mention or explain the tags.';
 
 /// Short per-turn reminder (LM Studio stateful sessions only send the
 /// system prompt once).
@@ -190,6 +225,89 @@ List<String> expressionLabelsForSprites(Map<String, String>? sprites) {
     for (final label in kExpressionLabels)
       if (labels.contains(label)) label,
   ];
+}
+
+/// Labels offered to the model for a persona. With [growing] (missing
+/// sprites are created while chatting) the core set is offered even before
+/// the persona has those sprites.
+List<String> expressionLabelsForPersona(
+  Map<String, String>? sprites, {
+  bool growing = false,
+}) {
+  if (!growing) return expressionLabelsForSprites(sprites);
+  final labels = <String>{
+    ...kCoreExpressionLabels,
+    for (final key in sprites?.keys ?? const <String>[])
+      if (kExpressionLabels.contains(key)) key,
+  };
+  return [
+    for (final label in kExpressionLabels)
+      if (labels.contains(label)) label,
+  ];
+}
+
+/// Words and emoji that give away a mood, for replies where the model left
+/// the tag out. Checked in order; the label with the most hits wins and
+/// earlier entries win ties.
+const Map<String, List<String>> _kExpressionCues = {
+  'anger': [
+    'angry', 'angrily', 'furious', 'glare', 'glares', 'glaring', 'snarl',
+    'snaps', 'rage', 'how dare', 'clenches', 'scowl', '😠', '😡', '🤬',
+  ],
+  'fear': [
+    'afraid', 'scared', 'terrified', 'trembl', 'frighten', 'shiver', 'panic',
+    'backs away', 'flinch', '😨', '😱', '😰',
+  ],
+  'sadness': [
+    'sad', 'sadly', 'tears', 'cries', 'crying', 'sob', 'weep', 'sorrow',
+    'heartbroken', 'sniffle', 'looks down', 'voice breaks', '😢', '😭', '😞',
+    '😔',
+  ],
+  'surprise': [
+    'surprised', 'gasps', 'gasp', 'eyes widen', 'startled', 'shocked',
+    'what?!', 'no way', '😲', '😮', '😳',
+  ],
+  'embarrassment': [
+    'blush', 'embarrass', 'flustered', 'looks away', 'stammer', 'stutter',
+    'fidget', 'cheeks redden', '😊', '🙈',
+  ],
+  'love': [
+    'i love you', 'my love', 'kisses', 'adore', 'lovingly', 'beloved',
+    'embraces', 'holds you close', '❤️', '😍', '🥰', '😘', '💕',
+  ],
+  'joy': [
+    'smile', 'smiles', 'smiling', 'grin', 'laugh', 'giggle', 'chuckle',
+    'beams', 'happy', 'happily', 'delighted', 'cheerful', 'wonderful', 'yay',
+    '😄', '😁', '😀', '😃', '😆', '🙂', '😂', '🤣',
+  ],
+};
+
+/// Guesses a reply's expression from its wording when the model wrote no
+/// tag. Only returns labels in [allowed], and null when nothing stands out
+/// (the sprite then stays on neutral).
+String? inferExpressionFromText(String text, List<String> allowed) {
+  if (text.trim().isEmpty || allowed.isEmpty) return null;
+  final lower = text.toLowerCase();
+  String? best;
+  var bestHits = 0;
+  for (final entry in _kExpressionCues.entries) {
+    if (!allowed.contains(entry.key)) continue;
+    var hits = 0;
+    for (final cue in entry.value) {
+      final isWord = RegExp(r'^[a-z ]+$').hasMatch(cue);
+      if (isWord) {
+        // Whole words (or word starts, for stems like "trembl").
+        hits += RegExp('\\b${RegExp.escape(cue)}').allMatches(lower).length;
+      } else if (lower.contains(cue)) {
+        hits++;
+      }
+    }
+    if (hits > bestHits) {
+      bestHits = hits;
+      best = entry.key;
+    }
+  }
+  return best;
 }
 
 /// Sprite path for [expression], falling back to `neutral`, then to any

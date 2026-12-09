@@ -1,3 +1,4 @@
+import '../utils/native_model_guard.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -192,28 +193,37 @@ class KokoroTtsService {
   }
 
   /// Missing or truncated files make sherpa-onnx abort instead of throwing.
+  /// The file of a pack that is missing, cut short or not what it should
+  /// be, or null when the pack can be loaded. sherpa-onnx ends the app on a
+  /// bad file, so every file it will open is looked at first.
   static String? _missingPackFile(Map<String, String> config) {
-    final required = <String>[
-      config['model'] ?? '',
-      config['tokens'] ?? '',
-      if (config['engine'] != 'vits') config['voices'] ?? '',
-    ];
-    for (final path in required) {
-      if (path.isEmpty) return '(unset)';
-      final f = File(path);
-      if (!f.existsSync() || f.lengthSync() == 0) return p.basename(path);
+    final model = config['model'] ?? '';
+    final tokens = config['tokens'] ?? '';
+    if (model.isEmpty || tokens.isEmpty) return '(unset)';
+    // An interrupted unpacking leaves a model that is the right kind of file
+    // but ends early: the most common cause of the crash.
+    if (onnxFileProblem(model, minBytes: 1024 * 1024) != null) {
+      return p.basename(model);
     }
-    final model = File(config['model']!);
-    if (model.lengthSync() < 1024 * 1024) return p.basename(model.path);
+    if (tokensFileProblem(tokens) != null) return p.basename(tokens);
+    if (config['engine'] != 'vits') {
+      final voices = config['voices'] ?? '';
+      if (voices.isEmpty) return '(unset)';
+      if (kokoroVoicesProblem(voices) != null) return p.basename(voices);
+    }
     final dataDir = config['dataDir'] ?? '';
-    if (dataDir.isNotEmpty && !Directory(dataDir).existsSync()) {
-      return p.basename(dataDir);
+    if (dataDir.isNotEmpty) {
+      final problem = espeakDataProblem(dataDir);
+      if (problem != null) return problem;
     }
     for (final key in ['lexicon', 'ruleFsts']) {
       for (final path in (config[key] ?? '').split(',')) {
-        if (path.trim().isNotEmpty && !File(path.trim()).existsSync()) {
-          return p.basename(path.trim());
-        }
+        final file = path.trim();
+        if (file.isEmpty) continue;
+        final f = File(file);
+        // The empty lexicon some languages use is a real, empty file.
+        if (!f.existsSync()) return p.basename(file);
+        if (key == 'ruleFsts' && f.lengthSync() == 0) return p.basename(file);
       }
     }
     return null;
@@ -294,7 +304,19 @@ class KokoroTtsService {
     }
   }
 
-  Future<bool> _ensureWorkerForLanguage(String langId) async {
+  /// Makes the voice engine for [langId] ready. One load runs at a time,
+  /// across voices and the speech recogniser: asked for twice in a row, the
+  /// second call used to start a second load of the same model beside the
+  /// first and run the phone out of memory in native code.
+  Future<bool> _ensureWorkerForLanguage(String langId) =>
+      SpeechEngineGate.run(() => _ensureWorkerForLanguageLocked(langId));
+
+  Future<bool> _ensureWorkerForLanguageLocked(String langId) async {
+    // On-device voices do not run on 32-bit phones: use the system voice.
+    if (!kIsWeb && Platform.isAndroid && is32BitAndroid) {
+      debugPrint('KokoroTtsService: 32-bit Android, skipping Kokoro');
+      return false;
+    }
     if (await _iosSimulatorBlocksSherpa()) {
       const msg = 'On-device voice is not available in the iOS Simulator. '
           'Test on a real iPhone, or switch Speaking voice to Built-in.';

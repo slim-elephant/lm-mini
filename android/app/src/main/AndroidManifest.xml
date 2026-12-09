@@ -15,6 +15,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- The Wi-Fi permissions above make Play assume Wi-Fi hardware is required,
+         which hides the app from devices without it (some tablets, desktops, XR).
+         Chats also work over mobile data and Ethernet, so Wi-Fi is optional. -->
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <!-- Keep CPU + WiFi radio alive so backgrounded HTTP streams (LM Studio /
          cloud providers) are not frozen/dropped while a generation is running. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -40,7 +44,7 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:theme="@style/LaunchTheme"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode|navigation|touchscreen|mcc|mnc|colorMode|fontWeightAdjustment|grammaticalGender"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">
             <!-- Specifies an Android theme to apply to this Activity as soon as
@@ -137,5 +141,14 @@
             <data android:mimeType="text/plain"/>
         </intent>
         <package android:name="com.google.android.gms" />
+        <!-- The phone's own speech recogniser and voices. Without these,
+             Android 11+ hides them from the app, and asking the recogniser
+             to listen threw a SecurityException that ended the app. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 </manifest>

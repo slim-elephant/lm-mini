@@ -1,3 +1,11 @@
+import '../agent/agent_browser.dart';
+import '../agent/agent_files.dart';
+import '../agent/agent_task.dart';
+import 'agent_browse_trail.dart';
+import 'agent_file_card.dart';
+import 'agent_plan_card.dart';
+import '../utils/markdown_table_repair.dart';
+import '../utils/chat_look.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
@@ -223,6 +231,8 @@ class MessageBubble extends StatelessWidget {
             '')
         .trim();
 
+    if (!isUser) answer = repairMarkdownTables(answer);
+
     final chatProvider = context.read<ChatProvider>();
     if (chatProvider.isGroupChat && !isUser) {
       for (final p in chatProvider.groupParticipants) {
@@ -274,14 +284,68 @@ class MessageBubble extends StatelessWidget {
       }
     }
 
+    // Task mode: plan updates are shown as one card, not as tool badges.
+    AgentPlan? agentPlan;
+    final agentFiles = <String>[];
+    final browserSteps = <AgentBrowserStep>[];
+    if (toolMessages.isNotEmpty) {
+      final kept = <ChatMessage>[];
+      for (var i = 0; i < toolMessages.length; i++) {
+        final msg = toolMessages[i];
+        if (msg.role == 'assistant' &&
+            msg.content.startsWith('Tool call: $kAgentPlanTool(')) {
+          agentPlan = AgentPlan.fromToolCallMessage(msg.content) ?? agentPlan;
+          if (i + 1 < toolMessages.length && toolMessages[i + 1].role == 'tool') {
+            i++;
+          }
+          continue;
+        }
+        // What the task did in its browser is shown as one line that opens
+        // to the steps, not as a badge per click.
+        if (msg.role == 'assistant' &&
+            msg.content.startsWith('Tool call: browser_')) {
+          final step = AgentBrowserStep.fromToolCallMessage(msg.content);
+          if (step != null) {
+            browserSteps.add(step);
+            if (i + 1 < toolMessages.length &&
+                toolMessages[i + 1].role == 'tool') {
+              i++;
+            }
+            continue;
+          }
+        }
+        // A file the task made is shown as a card under the answer.
+        if (msg.role == 'assistant' &&
+            (msg.content.startsWith('Tool call: $kAgentSpreadsheetTool(') ||
+                msg.content.startsWith('Tool call: $kAgentPdfTool(')) &&
+            i + 1 < toolMessages.length &&
+            toolMessages[i + 1].role == 'tool') {
+          final name = agentFileNameFromResult(toolMessages[i + 1].content);
+          if (name != null) {
+            agentFiles.add(name);
+            i++;
+            continue;
+          }
+        }
+        kept.add(msg);
+      }
+      toolMessages = kept;
+    }
+
+    // The character's look, attached for a vision model, is not shown.
+    final shownImages = visibleChatImages(
+        message.imageUrls, conversationSettings?[kChatLookSigsKey]);
     final hasMedia =
-        (message.imageUrls != null && message.imageUrls!.isNotEmpty) ||
+        shownImages.isNotEmpty ||
             (message.fileAttachments != null &&
                 message.fileAttachments!.isNotEmpty) ||
             message.hasGeneratedImages;
     final hasText = answer.isNotEmpty ||
         (thinking != null && thinking.isNotEmpty) ||
-        toolMessages.isNotEmpty;
+        toolMessages.isNotEmpty ||
+        agentPlan != null ||
+        agentFiles.isNotEmpty ||
+        browserSteps.isNotEmpty;
     if (!isStreaming && !hasMedia && !hasText) {
       return const SizedBox.shrink();
     }
@@ -384,6 +448,23 @@ class MessageBubble extends StatelessWidget {
     Widget buildMessageContent() => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // While the task works its card is pinned above the chat.
+            if (agentPlan != null &&
+                !(isStreaming ||
+                    (isLastAssistantMessage && chatProvider.isSendingMessage)))
+              SelectionContainer.disabled(
+                child: AgentPlanCard(
+                  plan: answer.isNotEmpty ? agentPlan.finished() : agentPlan,
+                  running: false,
+                  finished: answer.isNotEmpty,
+                  textColor: textColor,
+                ),
+              ),
+            if (browserSteps.isNotEmpty)
+              SelectionContainer.disabled(
+                child: AgentBrowseTrail(
+                    steps: browserSteps, textColor: textColor),
+              ),
             if (!isUser && thinking != null && thinking.isNotEmpty) ...[
               SelectionContainer.disabled(
                 child: _ThinkingExpansionTile(
@@ -646,6 +727,10 @@ class MessageBubble extends StatelessWidget {
                           },
                         ),
             ),
+            for (final name in agentFiles)
+              SelectionContainer.disabled(
+                child: AgentFileCard(name: name, textColor: textColor),
+              ),
           ],
         );
 
@@ -776,9 +861,8 @@ class MessageBubble extends StatelessWidget {
                             const SizedBox(height: 4),
                           ],
                           // Display attached images
-                          if (message.imageUrls != null &&
-                              message.imageUrls!.isNotEmpty) ...[
-                            ...message.imageUrls!.map((imageUrl) {
+                          if (shownImages.isNotEmpty) ...[
+                            ...shownImages.map((imageUrl) {
                               final isBase64 =
                                   imageUrl.startsWith('data:image');
                               final failedImage = Container(

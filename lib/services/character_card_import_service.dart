@@ -190,9 +190,16 @@ class CharacterCardImportService {
       }
     }
 
-    final merged = Map<String, String>.from(persona.expressionSprites ?? {});
+    // Into the set the persona is wearing: its default one or an outfit.
+    final outfitId = persona.activeOutfit?.id;
+    final merged = Map<String, String>.from(persona.activeSprites ?? {});
     for (final entry in images.entries) {
-      merged[entry.key] = await _saveSprite(persona.id, entry.key, entry.value);
+      merged[entry.key] = await _saveSprite(
+        persona.id,
+        entry.key,
+        entry.value,
+        outfitId: outfitId,
+      );
     }
     return SpriteImportResult(
       sprites: merged,
@@ -207,8 +214,9 @@ class CharacterCardImportService {
     String label,
     Uint8List bytes, {
     String ext = 'png',
+    String? outfitId,
   }) =>
-      _saveSprite(personaId, label, CardImage(bytes, ext));
+      _saveSprite(personaId, label, CardImage(bytes, ext), outfitId: outfitId);
 
   /// Deletes sprite files that are no longer referenced.
   static Future<void> deleteSpriteFiles(Iterable<String> relativePaths) async {
@@ -225,13 +233,16 @@ class CharacterCardImportService {
   static Future<String> _saveSprite(
     String personaId,
     String label,
-    CardImage image,
-  ) {
+    CardImage image, {
+    String? outfitId,
+  }) {
     final safeId = personaId.replaceAll(RegExp(r'[^A-Za-z0-9_\-]'), '_');
+    final safeOutfit = outfitId?.replaceAll(RegExp(r'[^A-Za-z0-9_\-]'), '_');
     return _saveImage(
       image.bytes,
       folder: 'images/sprites/$safeId',
-      name: label,
+      // An outfit's files carry its id, so sets never share a file.
+      name: safeOutfit == null ? label : '$safeOutfit-$label',
       ext: image.ext,
     );
   }

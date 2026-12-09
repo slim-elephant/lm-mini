@@ -27,8 +27,57 @@ object WidgetHelpers {
         return PendingIntent.getActivity(context, requestCode, intent, flags)
     }
 
+    // home_widget saves a Dart int as an Int or a Long depending on its size,
+    // and an older version of the app may have saved a key as another type.
+    // getInt / getBoolean / getString throw ClassCastException on a
+    // mismatch, which crashes the app from the widget. These never throw.
+
+    private fun raw(widgetData: SharedPreferences, key: String): Any? = try {
+        widgetData.all[key]
+    } catch (_: Exception) {
+        null
+    }
+
+    fun long(widgetData: SharedPreferences, key: String, fallback: Long = 0L): Long =
+        when (val value = raw(widgetData, key)) {
+            is Long -> value
+            is Int -> value.toLong()
+            is Number -> value.toLong()
+            is String -> value.trim().toLongOrNull() ?: fallback
+            else -> fallback
+        }
+
+    fun int(widgetData: SharedPreferences, key: String, fallback: Int = 0): Int =
+        long(widgetData, key, fallback.toLong())
+            .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
+            .toInt()
+
+    fun bool(widgetData: SharedPreferences, key: String, fallback: Boolean = false): Boolean =
+        when (val value = raw(widgetData, key)) {
+            is Boolean -> value
+            is Number -> value.toInt() != 0
+            is String -> value.equals("true", ignoreCase = true) || value == "1"
+            else -> fallback
+        }
+
+    fun string(widgetData: SharedPreferences, key: String): String? =
+        when (val value = raw(widgetData, key)) {
+            null -> null
+            is String -> value
+            else -> value.toString()
+        }
+
+    /** Runs a widget update; a failure is logged, never thrown into the app. */
+    inline fun safely(widget: String, update: () -> Unit) {
+        try {
+            update()
+        } catch (t: Throwable) {
+            android.util.Log.e("LMMiniWidget", "$widget update failed", t)
+        }
+    }
+
     fun jsonArray(widgetData: SharedPreferences, key: String): JSONArray {
-        val raw = widgetData.getString(key, null) ?: return JSONArray()
+        val raw = string(widgetData, key) ?: return JSONArray()
         return try {
             JSONArray(raw)
         } catch (_: Exception) {

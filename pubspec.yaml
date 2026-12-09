@@ -3,7 +3,7 @@ description: "A companion app for LM Studio, Ollama and oMLX that lets you chat 
 
 publish_to: 'none'
 
-version: 1.10.12+166
+version: 1.10.16+185
 
 environment:
   sdk: '>=3.6.0 <4.0.0'
@@ -35,6 +35,9 @@ dependencies:
   permission_handler: ^11.3.1
   path_provider: ^2.1.1
   url_launcher: ^6.2.2
+  # Task mode's in-app browser. iOS, Android and macOS only; adds nothing
+  # to the Windows and Linux builds.
+  webview_flutter: ^4.13.0
   # Firebase packages
   firebase_core: ^3.8.1
   firebase_auth: ^5.3.4
@@ -100,6 +103,8 @@ dependencies:
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   flutter_lints: ^4.0.0
   json_serializable: ^6.7.1

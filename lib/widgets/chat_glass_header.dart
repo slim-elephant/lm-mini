@@ -47,6 +47,9 @@ class ChatGlassHeader extends StatefulWidget {
   final bool isExpanded;
   final VoidCallback? onToggleExpanded;
 
+  /// Opens the list of this chat's tasks. The button shows only when set.
+  final VoidCallback? onShowTasks;
+
   /// When set, avatar info card shows an Edit icon for the active persona.
   final VoidCallback? onEditPersona;
 
@@ -74,6 +77,7 @@ class ChatGlassHeader extends StatefulWidget {
     this.showExpandToggle = false,
     this.isExpanded = false,
     this.onToggleExpanded,
+    this.onShowTasks,
     this.onEditPersona,
     this.onViewPersona,
     this.embeddedInShell = false,
@@ -387,8 +391,9 @@ class _ChatGlassHeaderState extends State<ChatGlassHeader> {
                           widget.onToggleExpanded != null;
                       final leftWidth =
                           (canPop ? _backCircle + 6 : 0) + _circle;
-                      final rightWidth =
-                          _circle + (showExpand ? _circle + 6 : 0);
+                      final rightWidth = _circle +
+                          (showExpand ? _circle + 6 : 0) +
+                          (widget.onShowTasks != null ? _circle + 6 : 0);
                       final side = math.max(leftWidth, rightWidth);
                       return Row(
                         children: [
@@ -469,6 +474,19 @@ class _ChatGlassHeaderState extends State<ChatGlassHeader> {
                                           widget.isExpanded
                                               ? Icons.fullscreen_exit_rounded
                                               : Icons.fullscreen_rounded,
+                                          size: 22,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                    ],
+                                    if (widget.onShowTasks != null) ...[
+                                      _GlassCircleButton(
+                                        size: _circle,
+                                        tooltip: AppLocalizations.of(context)
+                                            .agentTasksTitle,
+                                        onTap: widget.onShowTasks!,
+                                        child: const Icon(
+                                          Icons.checklist_rounded,
                                           size: 22,
                                         ),
                                       ),

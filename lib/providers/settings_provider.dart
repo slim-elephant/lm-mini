@@ -2691,6 +2691,35 @@ class SettingsProvider with ChangeNotifier {
     _maybeSchedulePersonaSync();
   }
 
+  /// Puts the personas in the order of [orderedIds] (what the home screen
+  /// shows). Plain system prompts keep their places; a persona missing
+  /// from the list keeps its relative place after the listed ones.
+  void reorderPersonas(List<String> orderedIds) {
+    final current = List<SystemPrompt>.from(_settings.savedSystemPrompts ?? []);
+    final personas = {
+      for (final p in current)
+        if (p.isPersona) p.id: p,
+    };
+    final ordered = <SystemPrompt>[
+      for (final id in orderedIds)
+        if (personas[id] != null) personas[id]!,
+    ];
+    final listed = {for (final p in ordered) p.id};
+    if (listed.length != ordered.length) return; // an id given twice
+    for (final p in personas.values) {
+      if (!listed.contains(p.id)) ordered.add(p);
+    }
+    var i = 0;
+    final next = [
+      for (final p in current) p.isPersona ? ordered[i++] : p,
+    ];
+    _settings = _settings.copyWith(savedSystemPrompts: next);
+    _settingsService.saveSettings(_settings);
+    WidgetDataService.updatePersonas(next);
+    notifyListeners();
+    _maybeSchedulePersonaSync();
+  }
+
   /// Update an existing saved system prompt
   void updateSavedSystemPrompt(SystemPrompt prompt) {
     final current = List<SystemPrompt>.from(_settings.savedSystemPrompts ?? []);
@@ -2947,6 +2976,29 @@ class SettingsProvider with ChangeNotifier {
   void updateExpressionSpriteMode(String mode) {
     if (!const ['off', 'panel', 'avatar', 'both'].contains(mode)) return;
     _settings = _settings.copyWith(expressionSpriteMode: mode);
+    _settingsService.saveSettings(_settings);
+    notifyListeners();
+  }
+
+  /// `'small'`, `'medium'` or `'large'`.
+  void updateSpritePanelSize(String size) {
+    if (!const ['small', 'medium', 'large'].contains(size)) return;
+    _settings = _settings.copyWith(spritePanelSize: size);
+    _settingsService.saveSettings(_settings);
+    notifyListeners();
+  }
+
+  void updateSpriteAutoGenerate(bool enabled) {
+    if (_settings.spriteAutoGenerate == enabled) return;
+    _settings = _settings.copyWith(spriteAutoGenerate: enabled);
+    _settingsService.saveSettings(_settings);
+    notifyListeners();
+  }
+
+  /// `'left'`, `'center'` or `'right'`.
+  void updateSpritePanelPosition(String position) {
+    if (!const ['left', 'center', 'right'].contains(position)) return;
+    _settings = _settings.copyWith(spritePanelPosition: position);
     _settingsService.saveSettings(_settings);
     notifyListeners();
   }

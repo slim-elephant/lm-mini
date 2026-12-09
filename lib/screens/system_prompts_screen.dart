@@ -26,6 +26,7 @@ import '../services/grok_tts_service.dart';
 import '../utils/comfyui_catalog.dart';
 import '../utils/layout_utils.dart';
 import '../utils/param_preset_key.dart';
+import '../widgets/persona_reorder_sheet.dart';
 import '../widgets/adaptive_modal.dart';
 import '../widgets/desktop_settings_controls.dart';
 import '../widgets/glass_page_header.dart';
@@ -39,6 +40,7 @@ import '../widgets/pro_badge.dart';
 import 'package:lm_mini_premium/lm_mini_premium.dart';
 import 'avatar_focus_screen.dart';
 import 'persona_profile_screen.dart';
+import 'persona_sprites_screen.dart';
 import 'subscription_screen.dart';
 import '../pro/pro_features.dart';
 
@@ -178,7 +180,34 @@ class _SystemPromptsScreenState extends State<SystemPromptsScreen> {
       ));
     }
     if (result.personas.length == 1 && context.mounted) {
-      await PersonaProfileScreen.open(context, result.personas.first);
+      final persona = result.personas.first;
+      // A card on its own has no expressions; point at them now, while the
+      // user is still setting the character up.
+      if (!persona.hasExpressionSprites) {
+        final add = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(l10n.characterCardAddExpressionsTitle),
+            content: Text(l10n.characterCardAddExpressionsBody(persona.name)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(l10n.characterCardAddExpressionsLater),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(l10n.personaExpressionsTitle),
+              ),
+            ],
+          ),
+        );
+        if (!context.mounted) return;
+        if (add == true) {
+          await PersonaSpritesScreen.open(context, persona);
+          if (!context.mounted) return;
+        }
+      }
+      await PersonaProfileScreen.open(context, persona);
     }
   }
 
@@ -211,7 +240,7 @@ class _SystemPromptsScreenState extends State<SystemPromptsScreen> {
       ),
     );
     final importAction = GlassCircleIconButton(
-      tooltip: '${l10n.characterCardImport} (${l10n.betaBadge})',
+      tooltip: l10n.characterCardImport,
       onTap: () => _importCharacterCards(context),
       onLightCanvas: embedded ? true : null,
       child: Icon(
@@ -328,7 +357,24 @@ class _SystemPromptsScreenState extends State<SystemPromptsScreen> {
             ),
             if (personas.isNotEmpty) ...[
               const SizedBox(height: 22),
-              _promptsSectionLabel(context, l10n.savedPromptsSection),
+              Row(
+                children: [
+                  Expanded(
+                    child:
+                        _promptsSectionLabel(context, l10n.savedPromptsSection),
+                  ),
+                  if (personas.length > 1)
+                    TextButton.icon(
+                      key: const ValueKey('personaReorderButton'),
+                      onPressed: () => PersonaReorderSheet.show(context),
+                      icon: const Icon(Icons.swap_vert_rounded, size: 18),
+                      label: Text(l10n.personaReorderButton),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                ],
+              ),
               const SizedBox(height: 10),
               if (wide)
                 LayoutBuilder(
@@ -1272,6 +1318,18 @@ class _SystemPromptEditorScreenState extends State<SystemPromptEditorScreen> {
     super.dispose();
   }
 
+  /// The stored copy of the persona being edited, which other screens may
+  /// have changed since this editor opened.
+  SystemPrompt? _livePersona(SettingsProvider provider) {
+    final id = widget.prompt?.id;
+    if (id == null) return null;
+    for (final p
+        in provider.settings.savedSystemPrompts ?? const <SystemPrompt>[]) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
   Future<void> _pickPersonaAvatar() async {
     await ImagePickerHelper.dismissKeyboardForPicker();
     if (!mounted) return;
@@ -1375,6 +1433,34 @@ class _SystemPromptEditorScreenState extends State<SystemPromptEditorScreen> {
         updated = await PersonaPalette.ensureCached(updated);
       }
       if (!mounted) return;
+      // The expressions screen saves sprites straight onto the stored persona
+      // while this editor is open; keep them instead of the copy the editor
+      // was opened with.
+      final live = _livePersona(settingsProvider);
+      if (live != null) {
+        updated = updated.copyWith(
+          expressionSprites: live.expressionSprites,
+          clearExpressionSprites: live.expressionSprites == null,
+          outfits: live.outfits ?? const [],
+          activeOutfitId: live.activeOutfitId,
+          clearActiveOutfit: live.activeOutfitId == null,
+          spriteFocusX: live.spriteFocusX,
+          spriteFocusY: live.spriteFocusY,
+          spriteFocusScale: live.spriteFocusScale,
+          spriteAppearance: live.spriteAppearance,
+          sceneBackgroundPath: live.sceneBackgroundPath,
+          clearSceneBackground: live.sceneBackgroundPath == null,
+          clearSpriteFocus: live.spriteFocusScale == null &&
+              live.spriteFocusX == null &&
+              live.spriteFocusY == null,
+        );
+        // Generating sprites also stores the seed it used.
+        if (_showPersonaFields &&
+            _imageGenSeed == widget.prompt!.imageGenSeed &&
+            live.imageGenSeed != null) {
+          updated = updated.copyWith(imageGenSeed: live.imageGenSeed);
+        }
+      }
       settingsProvider.updateSavedSystemPrompt(updated);
 
       // If this prompt is currently selected, also update the inline systemPrompt
@@ -1579,6 +1665,43 @@ class _SystemPromptEditorScreenState extends State<SystemPromptEditorScreen> {
                   ],
                 ),
               ),
+              // Sprites are stored on the saved persona, so the row only
+              // appears once the persona exists.
+              if (_isEditing) ...[
+                const Divider(height: 1),
+                Builder(
+                  builder: (context) {
+                    final count = _livePersona(
+                          context.watch<SettingsProvider>(),
+                        )?.activeSprites?.length ??
+                        0;
+                    return ListTile(
+                      leading: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHighest,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.theater_comedy_outlined,
+                          size: 22,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      title: Text(l10n.personaExpressionsTitle),
+                      subtitle: Text(
+                        count == 0
+                            ? l10n.personaExpressionsNone
+                            : l10n.personaExpressionsCount(count),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          PersonaSpritesScreen.open(context, widget.prompt!),
+                    );
+                  },
+                ),
+              ],
             ],
           ),
         ),

@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/chat_conversation.dart';
 import '../models/chat_message.dart';
 import '../services/database_service.dart';
+import '../utils/chat_look.dart';
 import 'export_text.dart';
 import 'pdf_glyph_coverage.dart';
 
@@ -266,7 +267,10 @@ class ExportService {
         );
 
         // Attached images
-        for (final imageUrl in message.imageUrls ?? const <String>[]) {
+        // Not the look pictures: those were added for the model only and
+        // are hidden in the chat too.
+        for (final imageUrl in visibleChatImages(
+            message.imageUrls, conversation.settings[kChatLookSigsKey])) {
           try {
             Uint8List? imageBytes;
             if (imageUrl.startsWith('data:image')) {

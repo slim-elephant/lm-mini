@@ -1,3 +1,6 @@
+import '../agent/agent_browser.dart';
+import '../agent/agent_files.dart';
+import '../agent/agent_task.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:provider/provider.dart';
@@ -26,7 +29,11 @@ import '../utils/lan_server_error.dart';
 import '../utils/model_not_found_error.dart';
 import '../utils/output_token_limit_error.dart';
 import '../utils/thinking_budget.dart';
+import '../pro/personas/sprite_generator.dart';
 import '../utils/expression_tags.dart';
+import '../utils/chat_look.dart';
+import '../utils/image_picker_helper.dart';
+import '../utils/outfit_tags.dart';
 import '../utils/persona_greeting.dart';
 import '../utils/image_gen_prompt.dart';
 import '../utils/comfyui_prompt_error.dart';
@@ -1256,6 +1263,443 @@ class ChatProvider with ChangeNotifier {
     );
   }
 
+  /// Expressions offered to the model for the reply being written; empty
+  /// when the chat's persona doesn't use sprites.
+  List<String> _replyExpressionLabels = const [];
+
+  /// Expression of the reply that is streaming right now, so the sprite can
+  /// change before the reply is finished. Null between replies.
+  String? get streamingExpression => _streamingExpression;
+  String? _streamingExpression;
+
+  /// Hides expression tags in a streaming reply and remembers the latest
+  /// one for [streamingExpression].
+  String _stripExpressionForStream(String raw) {
+    _streamingExpression = latestExpressionTag(raw);
+    return stripOutfitTagsForDisplay(stripExpressionTagsForDisplay(raw));
+  }
+
+  // ── The character's look, for vision models ─────────────────────────
+
+  /// Whether the chat's model accepts pictures. The chat screen knows the
+  /// selected model and keeps this current.
+  bool modelSeesImages = false;
+
+  /// Look pictures already built, by file path.
+  final Map<String, String> _lookDataUrls = {};
+
+  /// Adds the character's current look to [imageUrls] when the model can
+  /// see it and hasn't been shown it lately: at the start of a chat, after
+  /// a change of outfit, and again once a long chat has moved on far enough
+  /// that the earlier picture may have been trimmed away.
+  Future<List<String>?> _withLookPicture(
+    List<String>? imageUrls,
+    AppSettings globalSettings,
+  ) async {
+    final conversation = _currentConversation;
+    final persona = _replyPersona;
+    if (conversation == null ||
+        persona == null ||
+        isGroupChat ||
+        !modelSeesImages ||
+        !globalSettings.sendLookToVision) {
+      return imageUrls;
+    }
+    final lookKey = chatLookKey(persona);
+    final path =
+        ImagePickerHelper.resolveImagePathSync(chatLookSource(persona));
+    if (lookKey == null || path == null) return imageUrls;
+    final recent = _currentMessages.length <= kChatLookWindow
+        ? _currentMessages
+        : _currentMessages.sublist(_currentMessages.length - kChatLookWindow);
+    if (!chatNeedsLook(
+      recentImageUrls: recent.map((m) => m.imageUrls),
+      lookSigs: conversation.settings[kChatLookSigsKey],
+      lookKey: lookKey,
+    )) {
+      return imageUrls;
+    }
+    final url = _lookDataUrls[path] ??= await buildChatLookDataUrl(path) ?? '';
+    if (url.isEmpty) {
+      _lookDataUrls.remove(path);
+      return imageUrls;
+    }
+    // Remember it as a look picture, so the chat doesn't show it as an
+    // attachment and later sends know it is there.
+    final live = _currentConversation;
+    if (live == null || live.id != conversation.id) return imageUrls;
+    final known = live.settings[kChatLookSigsKey];
+    await _saveChatSettings(live, {
+      ...live.settings,
+      kChatLookSigsKey: {
+        if (known is Map) ...known,
+        chatLookSignature(url): lookKey,
+      },
+    });
+    return [...?imageUrls, url];
+  }
+
+  // ── Outfits in this chat ────────────────────────────────────────────
+
+  /// The persona writing the current reply, dressed for this chat, and how
+  /// the story may change its outfit. Set with the reply's settings.
+  SystemPrompt? _replyPersona;
+  String _outfitStoryMode = 'off';
+
+  /// Whether a new outfit could be made for the reply's persona, and the
+  /// settings its reply is being written with (for the outfit question).
+  bool _outfitMayCreate = false;
+  AppSettings? _outfitCheckSettings;
+
+  static const _kChatOutfitsKey = 'outfits';
+  static const _kOutfitNoticeKey = 'outfitNotice';
+
+  /// The outfit chosen for [personaId] in this chat: an outfit id, `''` for
+  /// the default set, or null when the chat has no choice of its own (the
+  /// persona's own setting applies).
+  String? chatOutfitIdFor(String personaId) {
+    final chosen = _currentConversation?.settings[_kChatOutfitsKey];
+    final value = chosen is Map ? chosen[personaId] : null;
+    return value is String ? value : null;
+  }
+
+  /// [persona] wearing what it wears in this chat.
+  SystemPrompt dressedForChat(SystemPrompt persona) {
+    final chosen = chatOutfitIdFor(persona.id);
+    if (chosen == null) return persona;
+    return chosen.isEmpty
+        ? persona.copyWith(clearActiveOutfit: true)
+        : persona.copyWith(activeOutfitId: chosen);
+  }
+
+  /// The latest outfit event in this chat, for the chip above the composer:
+  /// `{type: 'changed'|'wants', personaId, name, description, previous}`.
+  Map<String, dynamic>? get outfitNotice {
+    final notice = _currentConversation?.settings[_kOutfitNoticeKey];
+    return notice is Map ? Map<String, dynamic>.from(notice) : null;
+  }
+
+  /// Dresses [personaId] in this chat ([outfitId] null = the default set).
+  /// The outfit belongs to the chat, so other chats are untouched.
+  Future<void> setChatOutfit(
+    String personaId,
+    String? outfitId, {
+    Map<String, dynamic>? notice,
+    bool clearNotice = false,
+    String? conversationId,
+  }) async {
+    // An outfit made in the background belongs to the chat that asked for
+    // it, which may no longer be the one on screen.
+    ChatConversation? conversation = _currentConversation;
+    if (conversationId != null && conversation?.id != conversationId) {
+      conversation = null;
+      for (final c in _conversations) {
+        if (c.id == conversationId) conversation = c;
+      }
+    }
+    if (conversation == null) return;
+    final chosen = conversation.settings[_kChatOutfitsKey];
+    final settings = Map<String, dynamic>.from(conversation.settings)
+      ..[_kChatOutfitsKey] = {
+        if (chosen is Map) ...chosen,
+        personaId: outfitId ?? '',
+      };
+    if (notice != null) {
+      settings[_kOutfitNoticeKey] = notice;
+    } else if (clearNotice) {
+      settings.remove(_kOutfitNoticeKey);
+    }
+    await _saveChatSettings(conversation, settings);
+  }
+
+  /// Applies new chat settings at once, then stores them. The screen
+  /// follows the change even if storing is slow or fails.
+  Future<void> _saveChatSettings(
+    ChatConversation conversation,
+    Map<String, dynamic> settings,
+  ) async {
+    final updated = conversation.copyWith(settings: settings);
+    final index = _conversations.indexWhere((c) => c.id == conversation.id);
+    if (index != -1) _conversations[index] = updated;
+    if (_currentConversation?.id == conversation.id) {
+      _currentConversation = updated;
+    }
+    notifyListeners();
+    await updateConversation(updated);
+  }
+
+  /// Tests only: open a chat without the database, and act on an outfit
+  /// tag as a reply from [persona] would.
+  @visibleForTesting
+  void debugOpenConversation(ChatConversation conversation) {
+    _currentConversation = conversation;
+  }
+
+  @visibleForTesting
+  void debugApplyOutfitRequest(
+    SystemPrompt persona,
+    OutfitRequest request, {
+    String mode = 'ask',
+  }) {
+    _replyPersona = dressedForChat(persona);
+    _outfitStoryMode = mode;
+    _applyOutfitRequest(request);
+  }
+
+  /// Tests only: act on the model's answer to the outfit question.
+  @visibleForTesting
+  void debugApplyOutfitAnswer(
+    SystemPrompt persona,
+    String answer, {
+    bool mayCreate = true,
+  }) {
+    final dressed = dressedForChat(persona);
+    _outfitStoryMode = 'ask';
+    final parsed = parseOutfitCheckAnswer(answer);
+    if (parsed == null) return;
+    final known = matchOutfit(dressed, parsed.request.name).kind !=
+        OutfitMatchKind.unknown;
+    if (!known && !(parsed.isNew && mayCreate)) return;
+    _applyOutfitRequest(parsed.request,
+        persona: dressed,
+        conversationId: _currentConversation?.id,
+        mayCreate: mayCreate);
+  }
+
+  Future<void> setOutfitNotice(
+    Map<String, dynamic>? notice, {
+    String? conversationId,
+  }) async {
+    ChatConversation? conversation = _currentConversation;
+    if (conversationId != null && conversation?.id != conversationId) {
+      conversation = null;
+      for (final c in _conversations) {
+        if (c.id == conversationId) conversation = c;
+      }
+    }
+    if (conversation == null) return;
+    final settings = Map<String, dynamic>.from(conversation.settings);
+    if (notice == null) {
+      if (!settings.containsKey(_kOutfitNoticeKey)) return;
+      settings.remove(_kOutfitNoticeKey);
+    } else {
+      settings[_kOutfitNoticeKey] = notice;
+    }
+    await _saveChatSettings(conversation, settings);
+  }
+
+  /// Acts on what the story says the character now wears: changes into an
+  /// outfit the persona has, or records that it needs one it doesn't have.
+  /// [persona] must be dressed as it was in the chat [conversationId].
+  void _applyOutfitRequest(
+    OutfitRequest request, {
+    SystemPrompt? persona,
+    String? conversationId,
+    bool mayCreate = true,
+  }) {
+    persona ??= _replyPersona;
+    if (persona == null || _outfitStoryMode == 'off') return;
+    final match = matchOutfit(persona, request.name);
+    switch (match.kind) {
+      case OutfitMatchKind.defaultSet:
+      case OutfitMatchKind.existing:
+        final next = match.outfit;
+        // Already wearing it: nothing to do.
+        if (persona.activeOutfit?.id == next?.id) return;
+        unawaited(setChatOutfit(
+          persona.id,
+          next?.id,
+          conversationId: conversationId,
+          notice: {
+            'type': 'changed',
+            'personaId': persona.id,
+            'name': next?.name ?? '',
+            'previous': persona.activeOutfit?.id ?? '',
+          },
+        ));
+      case OutfitMatchKind.unknown:
+        if (!mayCreate) return;
+        unawaited(setOutfitNotice(
+          {
+            'type': 'wants',
+            'personaId': persona.id,
+            'name': request.name,
+            'description': request.description.isEmpty
+                ? request.name
+                : request.description,
+          },
+          conversationId: conversationId,
+        ));
+    }
+  }
+
+  /// What the user last said, for the outfit question after the reply.
+  String _outfitCheckUserText = '';
+
+  /// The newest reply waiting for its outfit question. A turn can assemble
+  /// several replies (tool rounds); only the last one is asked about.
+  ({
+    String conversationId,
+    SystemPrompt persona,
+    String userText,
+    String replyText,
+    AppSettings settings,
+    bool mayCreate,
+  })? _pendingOutfitCheck;
+
+  /// After a reply from a character with a wardrobe, asks the model what
+  /// the character now has on, and changes the outfit when the answer
+  /// differs. A separate, tiny request: small models answer it well, where
+  /// they fail to tag their own replies.
+  void _scheduleOutfitCheck(String replyText) {
+    final persona = _replyPersona;
+    final conversation = _currentConversation;
+    final settings = _outfitCheckSettings;
+    if (persona == null ||
+        conversation == null ||
+        settings == null ||
+        _outfitStoryMode == 'off' ||
+        replyText.trim().isEmpty) {
+      return;
+    }
+    final hasOutfits = (persona.outfits ?? const []).isNotEmpty;
+    if (!hasOutfits && !_outfitMayCreate) return;
+    // On-device engines hold one conversation in memory; a second request
+    // would make them reread the whole chat on the next turn.
+    final kind = settings.activeProviderKind;
+    if (kind == 'onDeviceGguf' || kind == 'onDeviceMlx') return;
+    final first = _pendingOutfitCheck == null;
+    _pendingOutfitCheck = (
+      conversationId: conversation.id,
+      persona: persona,
+      userText: _outfitCheckUserText,
+      replyText: replyText,
+      settings: settings,
+      mayCreate: _outfitMayCreate,
+    );
+    if (first) _enqueueExclusiveInferenceJob(_runOutfitCheck);
+  }
+
+  Future<void> _runOutfitCheck() async {
+    final check = _pendingOutfitCheck;
+    _pendingOutfitCheck = null;
+    if (check == null) return;
+    final raw = await _sideCompletion(
+      settings: check.settings,
+      systemPrompt: outfitCheckSystemPrompt(mayCreate: check.mayCreate),
+      userPrompt: outfitCheckUserPrompt(
+        check.persona,
+        wearing: check.persona.activeOutfit,
+        userText: check.userText,
+        replyText: check.replyText,
+      ),
+    );
+    final answer = raw == null ? null : parseOutfitCheckAnswer(raw);
+    if (answer == null) return;
+    // A name that isn't in the wardrobe counts only when it was offered as
+    // new; anything else is the model wandering off the list.
+    final known =
+        matchOutfit(check.persona, answer.request.name).kind !=
+            OutfitMatchKind.unknown;
+    if (!known && !(answer.isNew && check.mayCreate)) return;
+    debugPrint('👕 outfit now: ${answer.request.name}'
+        '${answer.isNew ? ' (new)' : ''}');
+    _applyOutfitRequest(
+      answer.request,
+      persona: check.persona,
+      conversationId: check.conversationId,
+      mayCreate: check.mayCreate,
+    );
+  }
+
+  /// A short question to the chat's model outside the conversation: no
+  /// history, tools, persona or thinking. Returns the answer, or null when
+  /// it couldn't be asked (on-device models, errors).
+  Future<String?> _sideCompletion({
+    required AppSettings settings,
+    required String systemPrompt,
+    required String userPrompt,
+    int maxTokens = 512,
+  }) async {
+    try {
+      final kind = settings.activeProviderKind;
+      if (kind == 'onDeviceGguf' || kind == 'onDeviceMlx') return null;
+      final side = settings.copyWith(
+        temperature: 0,
+        // Thinking models can spend a few hundred tokens before answering.
+        maxTokens: maxTokens,
+        reasoning: 'off',
+        enableToolUse: false,
+        enableWebSearch: false,
+        useStructuredOutput: false,
+        responseFormat: null,
+        systemPrompt: '',
+        selectedSystemPromptId: null,
+      );
+      final messages = <Map<String, dynamic>>[
+        {'role': 'system', 'content': systemPrompt},
+        {'role': 'user', 'content': userPrompt},
+      ];
+      // Own client: re-configuring the shared one could hand these headers
+      // to a chat that is between requests.
+      final client = LMStudioService();
+      RemoteHostBackends.configureLmStudioClient(client, settings);
+      final content = StringBuffer();
+      if (kind == 'ollama') {
+        await for (final event in OllamaService.instance.streamChat(
+          baseUrl: settings.serverUrl,
+          messages: messages,
+          settings: side,
+          apiToken: settings.apiToken,
+        )) {
+          if (event['error'] != null) return null;
+          if (event['content'] != null) content.write(event['content']);
+        }
+        return content.toString();
+      }
+      if (SettingsProvider.isCloudProviderKind(kind)) {
+        final cp = _resolveEffectiveCloudProvider(settings: settings);
+        await for (final event in client.streamChatCompletion(
+          baseUrl: settings.serverUrl,
+          formattedMessages: messages,
+          settings: side,
+          apiToken: settings.apiToken,
+          cloudProviderType: cp?.type,
+          extraHeaders: cp?.type.extraHeaders.isNotEmpty == true
+              ? cp!.type.extraHeaders
+              : null,
+        )) {
+          if (event['error'] != null) return null;
+          if (event['content'] != null) content.write(event['content']);
+        }
+        return content.toString();
+      }
+      final result = await client.getChatCompletion(
+        baseUrl: settings.serverUrl,
+        messages: [
+          ChatMessage(
+            id: 'side_sys',
+            role: 'system',
+            content: systemPrompt,
+            timestamp: DateTime.now(),
+          ),
+          ChatMessage(
+            id: 'side_usr',
+            role: 'user',
+            content: userPrompt,
+            timestamp: DateTime.now(),
+          ),
+        ],
+        settings: side,
+        apiToken: settings.apiToken,
+      );
+      return (result['content'] as String?) ?? '';
+    } catch (e) {
+      debugPrint('⚠️ side question failed: $e');
+      return null;
+    }
+  }
+
   /// When the chat's persona has expression sprites (and sprites are on),
   /// lists the expressions the model may use and asks for the hidden
   /// `[EXPRESSION: …]` tag in the system prompt.
@@ -1269,21 +1713,52 @@ class ChatProvider with ChangeNotifier {
     if (globalSettings.expressionSpriteMode != 'off' && id != null) {
       for (final p in globalSettings.savedSystemPrompts ?? const []) {
         if (p.id == id) {
-          persona = p;
+          // What it wears in this chat decides which sprites it has.
+          persona = dressedForChat(p);
           break;
         }
       }
     }
-    final labels = expressionLabelsForSprites(persona?.expressionSprites);
+    _replyPersona = persona;
+    _outfitStoryMode = globalSettings.outfitFromStory;
+    // "Grow while chatting" offers the core expressions before their
+    // sprites exist; a missing one is created after the reply that uses it.
+    final growing = persona != null &&
+        globalSettings.spriteAutoGenerate &&
+        ProSpriteAutoGenerator.canGenerate(globalSettings, persona);
+    final labels = expressionLabelsForPersona(
+      persona?.activeSprites,
+      growing: growing,
+    );
+    _replyExpressionLabels = labels;
     if (labels.isEmpty) {
       return effective.expressionLabels == null
           ? effective
           : effective.copyWith(expressionLabels: null);
     }
+    // The wardrobe: what it wears, what it may change into, and whether
+    // it may ask for something new.
+    final wardrobe = persona == null || globalSettings.outfitFromStory == 'off'
+        ? ''
+        : outfitSystemInstruction(persona, wearing: persona.activeOutfit);
+    _outfitMayCreate = persona != null &&
+        ProSpriteAutoGenerator.canGenerate(globalSettings, persona);
+    _outfitCheckSettings = effective;
+    var systemPrompt = applyOutfitInstructionToSystem(
+      applyExpressionInstructionToSystem(effective.systemPrompt, labels),
+      wardrobe,
+    );
+    // A vision model is shown its look as an attached picture; say what
+    // that picture is.
+    if (persona != null &&
+        modelSeesImages &&
+        globalSettings.sendLookToVision &&
+        chatLookSource(persona) != null) {
+      systemPrompt = applyChatLookNote(systemPrompt);
+    }
     return effective.copyWith(
       expressionLabels: labels,
-      systemPrompt:
-          applyExpressionInstructionToSystem(effective.systemPrompt, labels),
+      systemPrompt: systemPrompt,
     );
   }
 
@@ -2712,6 +3187,12 @@ class ChatProvider with ChangeNotifier {
     await _ensureConversationPersonaBound(effectiveSettings);
     effectiveSettings = getEffectiveSettings(settings);
 
+    // A new message (not a retry of one already sent) may carry the
+    // character's current look for a vision model.
+    if (replay == null) {
+      imageUrls = await _withLookPicture(imageUrls, settings);
+    }
+    _outfitCheckUserText = content;
     imageUrls =
         await _shrinkImagesForPhysicalBatch(effectiveSettings, imageUrls);
 
@@ -3566,13 +4047,22 @@ class ChatProvider with ChangeNotifier {
       // Stateful sessions only send the system prompt once.
       if (previousResponseId != null) {
         effectiveInput = appendExpressionTurnReminder(
-          effectiveInput as String,
+          effectiveInput,
           settings.expressionLabels,
         );
+        if (_outfitStoryMode != 'off') {
+          effectiveInput = appendOutfitTurnReminder(
+            effectiveInput,
+            wearingName: _replyPersona?.activeOutfit?.name,
+            hasWardrobe: (_replyPersona?.outfits ?? const []).isNotEmpty,
+          );
+        }
       }
     }
 
     String aiResponse = '';
+    // Last LM Studio `tool_call.failure`, shown if the reply ends empty.
+    String? mcpToolFailureMessage;
     String? responseId;
     String? modelInstanceId;
     Map<String, dynamic>? stats;
@@ -3805,6 +4295,10 @@ class ChatProvider with ChangeNotifier {
                 final reason = event['reason'] as String?;
                 final metadata = event['metadata'] as Map<String, dynamic>?;
                 final errorType = metadata?['type'] as String?;
+                mcpToolFailureMessage = LmsMcpError.toolFailureUserMessage(
+                  reason,
+                  toolName: metadata?['tool_name'] as String?,
+                );
                 if (errorType == 'invalid_name') {
                   _setStreamingStatus(
                       '⚠️ Tool not found: ${metadata?['tool_name']}');
@@ -4052,9 +4546,7 @@ class ChatProvider with ChangeNotifier {
 
     if (aiResponse.trim().isEmpty && !_shouldCancelGeneration) {
       _thinkingBudgetNotice = false;
-      if (_error == null) {
-        _error = OutputTokenLimitError.userMessage;
-      }
+      _error ??= mcpToolFailureMessage ?? OutputTokenLimitError.userMessage;
       if ((_currentReasoning ?? '').trim().isEmpty) {
         _stopGenerationUi();
         notifyListeners();
@@ -4286,10 +4778,20 @@ class ChatProvider with ChangeNotifier {
   }) {
     final fromMessage = extractExpressionTag(message);
     final fromReasoning = extractExpressionTag(reasoning ?? '');
+    // A change of clothes asked for by the story.
+    final outfit = extractOutfitTag(fromMessage.cleanContent);
+    if (outfit.request != null) {
+      // The model said so itself.
+      _applyOutfitRequest(outfit.request!, mayCreate: _outfitMayCreate);
+    } else {
+      // Otherwise ask, once this turn is over.
+      _scheduleOutfitCheck(outfit.cleanContent);
+    }
     final img = extractImagePromptFromAssistant(
-      message: fromMessage.cleanContent,
+      message: outfit.cleanContent,
       reasoning: fromReasoning.cleanContent,
     );
+    _streamingExpression = null;
     return (
       content: _formatAssistantWithReasoning(
         img.cleanContent,
@@ -4297,7 +4799,10 @@ class ChatProvider with ChangeNotifier {
         showReasoning: showReasoning,
       ),
       imagePrompt: img.imagePrompt,
-      expression: fromMessage.expression ?? fromReasoning.expression,
+      // Models sometimes skip the tag; read the mood from the wording then.
+      expression: fromMessage.expression ??
+          fromReasoning.expression ??
+          inferExpressionFromText(img.cleanContent, _replyExpressionLabels),
     );
   }
 
@@ -4364,6 +4869,23 @@ class ChatProvider with ChangeNotifier {
   Future<void> _sendMessageWithTools(
       String content, AppSettings settings, List<String>? imageUrls,
       {String? userDisplayContent, String? memoryContext}) async {
+    try {
+      await _sendMessageWithToolsBody(
+        content,
+        settings,
+        imageUrls,
+        userDisplayContent: userDisplayContent,
+        memoryContext: memoryContext,
+      );
+    } finally {
+      // However the send ended, a task's browser goes with it.
+      AgentBrowser.instance.endSession();
+    }
+  }
+
+  Future<void> _sendMessageWithToolsBody(
+      String content, AppSettings settings, List<String>? imageUrls,
+      {String? userDisplayContent, String? memoryContext}) async {
     imageUrls = await _shrinkImagesForPhysicalBatch(settings, imageUrls);
     final originConversationId =
         _currentConversation!.id; // Lock to this conversation
@@ -4402,9 +4924,20 @@ class ChatProvider with ChangeNotifier {
         SettingsProvider.isCloudProviderKind(settings.activeProviderKind);
     // Home can't run LM Studio MCP integrations: Pro tools run in the app.
     final isHome = isHomeHost(settings);
-    final noLmsIntegrations = isCloudRouted || isHome;
     final modelAllowsTools = _modelSupportsTools(settings);
     final toolsEnabled = settings.enableToolUse && modelAllowsTools;
+    // Task mode: the model plans and works over many tool calls. Its tools
+    // run in the app, so LM Studio's own integrations are left out.
+    final agentMode = settings.agentMode && toolsEnabled;
+    if (agentMode && maxToolLoops < kAgentMaxToolLoops) {
+      maxToolLoops = kAgentMaxToolLoops;
+    }
+    final toolRepeatLimit = agentMode ? kAgentToolRepeatLimit : 3;
+    if (agentMode) {
+      AgentBrowser.instance.snapshotChars =
+          agentBrowserSnapshotChars(_loadedContextTokens(settings));
+    }
+    final noLmsIntegrations = isCloudRouted || isHome || agentMode;
 
     // Build messages for API
     List<Map<String, dynamic>> messages = [];
@@ -4472,6 +5005,12 @@ class ChatProvider with ChangeNotifier {
         'role': 'system',
         'content': dateTimeLine,
       });
+    }
+
+    if (agentMode) {
+      messages.first['content'] =
+          '${messages.first['content']}\n\n$kAgentSystemInstruction'
+          '${AgentBrowser.isSupported ? '\n\n$kAgentBrowserInstruction' : ''}';
     }
 
     // Conversation history (except the current user message we just added).
@@ -4565,7 +5104,7 @@ class ChatProvider with ChangeNotifier {
         settings.activeProviderKind == 'ollama';
     final providerAllowsTools =
         !isCloudRouted || cloudType == null || cloudType.supportsTools;
-    if ((!settings.useMcpToolsOnly || isNativeOllama) &&
+    if ((!settings.useMcpToolsOnly || isNativeOllama || agentMode) &&
         providerAllowsTools &&
         toolsEnabled) {
       // When Pro Search MCP handles search server-side (LM Studio V1 only),
@@ -4576,12 +5115,17 @@ class ChatProvider with ChangeNotifier {
       final isCodeSandbox = _proIsCodeSandboxActive(settings);
       final codeSandboxUsesMcp =
           _proCodeSandboxUsesMcp(settings, isCloudRouted: noLmsIntegrations);
-      final effectiveWebSearch =
-          (isProSearch && proSearchUsesMcp) ? false : settings.enableWebSearch;
+      // A task is only offered web search when there is something to search
+      // with; otherwise the model would plan around a tool that always fails.
+      final hasSearchBackend = isProSearch || hasSearxngParam;
+      final effectiveWebSearch = (isProSearch && proSearchUsesMcp)
+          ? false
+          : settings.enableWebSearch && (!agentMode || hasSearchBackend);
       // Client-side run_code when sandbox is on but V1 MCP is not (Ollama/cloud).
       tools = ToolService.getAvailableTools(
         enableWebSearch: effectiveWebSearch,
         enableCodeSandbox: isCodeSandbox && !codeSandboxUsesMcp,
+        agentMode: agentMode,
       );
 
       // Remove built-in tools that overlap with active integrated MCPs
@@ -4670,11 +5214,22 @@ class ChatProvider with ChangeNotifier {
     var retriedLowThinking = false;
     // Backend rejected the tools array — retry once on the same provider.
     var retriedWithoutTools = false;
+    // Task mode: the file the request asks for by name, whether this send
+    // made one, and whether the model was already sent back to make it.
+    final agentWantedFileTool =
+        agentMode ? agentRequestedFileTool(content) : null;
+    var agentMadeFile = false;
+    var agentRemindedOfFile = false;
 
     // Tool calling loop
     while (loopCount < maxToolLoops) {
       loopCount++;
       debugPrint('🔄 Tool loop iteration $loopCount of $maxToolLoops');
+      if (agentMode) {
+        trimAgentToolResults(messages);
+        // Each round shows its own phases, not the pile of every round so far.
+        if (loopCount > 1) _streamingPhaseLog.clear();
+      }
 
       // Qwen (and similar) templates allow only one leading system message.
       // Coalesce before every request so memory / rewrite paths can't break it.
@@ -4694,6 +5249,17 @@ class ChatProvider with ChangeNotifier {
             ? earlyTempId
             : 'temp_${DateTime.now().millisecondsSinceEpoch}';
         ChatMessage? tempMessage = loopCount == 1 ? earlyTemp : null;
+        // A task runs many rounds, and most of them write nothing before
+        // the next tool call. Each round gets its bubble up front so
+        // "Loading model…" and the like show while it works.
+        if (agentMode && loopCount > 1) {
+          _currentMessages.removeWhere((m) => m.id.startsWith('temp_'));
+          tempMessage = _createTempAssistantMessage(tempMessageId, '');
+          if (_currentConversation?.id == originConversationId) {
+            _currentMessages.add(tempMessage);
+          }
+          notifyListeners();
+        }
         String accumulatedContent = '';
         String accumulatedReasoning = '';
         bool shouldStopRetrying = false;
@@ -4703,6 +5269,8 @@ class ChatProvider with ChangeNotifier {
             false; // Track if MCP connection error was non-fatal
         String? mcpFailureUserMessage; // Friendly banner when MCP fails
         String? mcpFailureDetail;
+        // Last LM Studio `tool_call.failure`, shown if the reply ends empty.
+        String? mcpToolFailureMessage;
         Map<String, dynamic>? chatEndStats;
         String? chatEndResponseId;
         List<dynamic>? chatEndOutput;
@@ -5230,7 +5798,7 @@ class ChatProvider with ChangeNotifier {
                 // Build display content with thinking tags if we have reasoning
                 // Strip [IMG_PROMPT: ...] from display so it doesn't flash on screen
                 // Also strip truncated tags (no closing ]) when output limit is hit
-                String displayText = stripExpressionTagsForDisplay(
+                String displayText = _stripExpressionForStream(
                         accumulatedContent)
                     .replaceAll(
                         RegExp(r'\[IMG_PROMPT:\s*.+?\]', dotAll: true), '')
@@ -5308,7 +5876,7 @@ class ChatProvider with ChangeNotifier {
                 toolCallCounts[toolName] = (toolCallCounts[toolName] ?? 0) + 1;
 
                 // If same tool called 3+ times, force stop
-                if (toolCallCounts[toolName]! >= 3) {
+                if (toolCallCounts[toolName]! >= toolRepeatLimit) {
                   debugPrint(
                       '🛑 Tool $toolName called ${toolCallCounts[toolName]} times, forcing final answer');
                   shouldStopRetrying = true;
@@ -5393,6 +5961,10 @@ class ChatProvider with ChangeNotifier {
                       arguments: toolArgs,
                     );
                   } else {
+                    if (isAgentBrowserTool(toolName)) {
+                      _setStreamingStatus(agentBrowserStatus(toolName, toolArgs));
+                      notifyListeners();
+                    }
                     toolResult = await ToolService.executeTool(
                       toolName: toolName,
                       arguments: toolArgs,
@@ -5414,12 +5986,18 @@ class ChatProvider with ChangeNotifier {
                     );
                   }
                   AnalyticsService().recordToolUse(toolName);
+                  if (toolResult.startsWith(kAgentFileResultPrefix)) {
+                    agentMadeFile = true;
+                  }
 
                   // Soft vs hard tool failures:
                   // - read_url / flaky page fetches: feed the error to the model
                   //   and keep going so it can answer from earlier web_search.
                   // - Only abort the loop for hard search/provider failures.
-                  if (_isHardToolFailure(toolName, toolResult)) {
+                  // In Task mode a failed tool is the model's to work
+                  // around: the task goes on.
+                  if (!agentMode &&
+                      _isHardToolFailure(toolName, toolResult)) {
                     shouldStopRetrying = true;
                     toolAbortDetail = toolResult;
                     toolAbortSummary = _summarizeToolFailure(
@@ -5450,7 +6028,7 @@ class ChatProvider with ChangeNotifier {
                       tools = null;
                       forceV0 = true;
                     }
-                  } else {
+                  } else if (!agentMode) {
                     shouldStopRetrying = true;
                     toolAbortDetail = toolResult;
                     toolAbortSummary = _summarizeToolFailure(
@@ -5490,6 +6068,10 @@ class ChatProvider with ChangeNotifier {
                 // Add to messages for next request
                 messages.add({
                   'role': 'assistant',
+                  // DeepSeek refuses the follow-up request unless the
+                  // thinking that led to the tool call comes back with it.
+                  if (cloudType == CloudApiType.deepSeek)
+                    'reasoning_content': accumulatedReasoning,
                   'tool_calls': [
                     {
                       'id': toolCallMessage.id,
@@ -5669,6 +6251,10 @@ class ChatProvider with ChangeNotifier {
                     final errorType = metadata?['type'] as String?;
                     final toolName = metadata?['tool_name'] as String?;
                     debugPrint('❌ MCP tool call failed: $reason ($errorType)');
+                    mcpToolFailureMessage = LmsMcpError.toolFailureUserMessage(
+                      reason,
+                      toolName: toolName,
+                    );
                     if (errorType == 'invalid_name') {
                       _setStreamingStatus('⚠️ Tool not found: $toolName');
                     } else if (errorType == 'invalid_arguments') {
@@ -5815,7 +6401,7 @@ class ChatProvider with ChangeNotifier {
                       }
 
                       // Build display (strip IMG_PROMPT flash + truncated tag)
-                      String displayText = stripExpressionTagsForDisplay(
+                      String displayText = _stripExpressionForStream(
                               accumulatedContent)
                           .replaceAll(
                               RegExp(r'\[IMG_PROMPT:\s*.+?\]', dotAll: true),
@@ -6089,15 +6675,45 @@ class ChatProvider with ChangeNotifier {
           debugPrint(
               '⚠️ Empty assistant payload after tool flow — asking for a higher max token limit');
           _thinkingBudgetNotice = false;
-          _error = OutputTokenLimitError.userMessage;
+          _error = mcpToolFailureMessage ?? OutputTokenLimitError.userMessage;
           _errorDetail = null;
           _setStreamingStatus(null);
           notifyListeners();
           break; // exit tool loop
         }
 
-        // If we got content (no tool calls), save and exit
-        if (tempMessage != null && strippedContent.isNotEmpty) {
+        // A small model sometimes writes the document as its answer and
+        // says it saved a file it never made. Asked for a file and none was
+        // made: send it back once to make it.
+        if (agentWantedFileTool != null &&
+            !agentMadeFile &&
+            !agentRemindedOfFile &&
+            !_shouldCancelGeneration &&
+            loopCount < maxToolLoops &&
+            !receivedToolCall &&
+            tempMessage != null &&
+            strippedContent.isNotEmpty &&
+            !strippedContent.startsWith('Tool call:') &&
+            tools != null &&
+            tools.any((t) =>
+                (t['function'] as Map?)?['name'] == agentWantedFileTool)) {
+          agentRemindedOfFile = true;
+          debugPrint('📄 Task answered without $agentWantedFileTool — '
+              'sending it back once');
+          messages.add({'role': 'assistant', 'content': strippedContent});
+          messages.add({
+            'role': 'user',
+            'content': agentMissingFileReminder(agentWantedFileTool),
+          });
+          continue;
+        }
+
+        // If we got content (no tool calls), save and exit. A task that
+        // wrote a line and called a tool in the same reply is not finished:
+        // that line is a note on the way, and the loop goes on.
+        if (tempMessage != null &&
+            strippedContent.isNotEmpty &&
+            !(agentMode && receivedToolCall)) {
           // Check if content is just a tool call text (model outputting tool call as text)
           // Only handle locally if NOT in MCP-only mode
           final trimmedContent = strippedContent;
@@ -6118,7 +6734,7 @@ class ChatProvider with ChangeNotifier {
                 toolCallCounts[toolName] = (toolCallCounts[toolName] ?? 0) + 1;
 
                 // If same tool called 3+ times, force stop
-                if (toolCallCounts[toolName]! >= 3) {
+                if (toolCallCounts[toolName]! >= toolRepeatLimit) {
                   debugPrint(
                       '🛑 Tool $toolName called ${toolCallCounts[toolName]} times, forcing final answer');
                   shouldStopRetrying = true;
@@ -6179,6 +6795,10 @@ class ChatProvider with ChangeNotifier {
                       arguments: toolArgs,
                     );
                   } else {
+                    if (isAgentBrowserTool(toolName)) {
+                      _setStreamingStatus(agentBrowserStatus(toolName, toolArgs));
+                      notifyListeners();
+                    }
                     toolResult = await ToolService.executeTool(
                       toolName: toolName,
                       arguments: toolArgs,
@@ -6200,8 +6820,14 @@ class ChatProvider with ChangeNotifier {
                     );
                   }
                   AnalyticsService().recordToolUse(toolName);
+                  if (toolResult.startsWith(kAgentFileResultPrefix)) {
+                    agentMadeFile = true;
+                  }
 
-                  if (_isHardToolFailure(toolName, toolResult)) {
+                  // In Task mode a failed tool is the model's to work
+                  // around: the task goes on.
+                  if (!agentMode &&
+                      _isHardToolFailure(toolName, toolResult)) {
                     shouldStopRetrying = true;
                     toolAbortDetail = toolResult;
                     toolAbortSummary = _summarizeToolFailure(
@@ -6226,7 +6852,7 @@ class ChatProvider with ChangeNotifier {
                       tools = null;
                       forceV0 = true;
                     }
-                  } else {
+                  } else if (!agentMode) {
                     shouldStopRetrying = true;
                     toolAbortDetail = toolResult;
                     toolAbortSummary = _summarizeToolFailure(
@@ -6265,6 +6891,10 @@ class ChatProvider with ChangeNotifier {
                 // Add to messages for next request
                 messages.add({
                   'role': 'assistant',
+                  // DeepSeek refuses the follow-up request unless the
+                  // thinking that led to the tool call comes back with it.
+                  if (cloudType == CloudApiType.deepSeek)
+                    'reasoning_content': accumulatedReasoning,
                   'tool_calls': [
                     {
                       'id': toolCallMessage.id,
@@ -6596,7 +7226,8 @@ class ChatProvider with ChangeNotifier {
               _errorDetail = mcpFailureDetail;
             } else {
               _thinkingBudgetNotice = false;
-              _error = OutputTokenLimitError.userMessage;
+              _error =
+                  mcpToolFailureMessage ?? OutputTokenLimitError.userMessage;
             }
           }
           break;
@@ -6605,7 +7236,11 @@ class ChatProvider with ChangeNotifier {
         // If MCP tools ran but we got no content, the model may have exhausted tokens
         // during reasoning/tool calls. Don't loop again — MCP is handled server-side.
         if (receivedMcpToolCall && accumulatedContent.trim().isEmpty) {
-          final lowThinking = _lowThinkingRetrySettings(
+          // A tool that failed (e.g. Pro not confirmed) fails again on a
+          // low-thinking retry, so don't spend a second request on it.
+          final lowThinking = mcpToolFailureMessage != null
+              ? null
+              : _lowThinkingRetrySettings(
             settings: streamSettings,
             alreadyRetried: retriedLowThinking,
             stats: chatEndStats,
@@ -6660,10 +7295,12 @@ class ChatProvider with ChangeNotifier {
               _currentMessages.add(partialMessage);
             }
             _thinkingBudgetNotice = false;
-            _error = OutputTokenLimitError.userMessage;
+            _error =
+                mcpToolFailureMessage ?? OutputTokenLimitError.userMessage;
           } else {
             _thinkingBudgetNotice = false;
-            _error = OutputTokenLimitError.userMessage;
+            _error =
+                mcpToolFailureMessage ?? OutputTokenLimitError.userMessage;
           }
           break;
         }
@@ -7897,7 +8534,7 @@ class ChatProvider with ChangeNotifier {
         final idx = _currentMessages.indexWhere((m) => m.id == tempMessageId);
         if (idx >= 0) {
           _currentMessages[idx] = _currentMessages[idx].copyWith(
-              content: stripExpressionTagsForDisplay(buffer.toString()));
+              content: _stripExpressionForStream(buffer.toString()));
           notifyListeners();
         }
       }

@@ -19,6 +19,34 @@ class MainActivity : FlutterFragmentActivity() {
         private const val AUDIO_DECODE_CHANNEL = "net.neuro9.lmmini/audio_decode"
         private const val MODEL_DOWNLOAD_CHANNEL = "net.neuro9.lmmini/model_download"
         private const val DEVICE_CAPABILITY_CHANNEL = "net.neuro9.lmmini/device_capability"
+
+        /// On-device inference (llama.cpp) has run in this process.
+        @Volatile
+        private var onDeviceInferenceUsed = false
+
+        /// Screens of the app that exist right now.
+        private val aliveScreens = java.util.concurrent.atomic.AtomicInteger(0)
+
+        /// Ends the process when the app has no screen left and on-device
+        /// inference has run in it.
+        ///
+        /// llama.cpp keeps its generation threads in a table by request
+        /// number, and a generation goes on after the screen is gone. A new
+        /// screen in the same process starts its numbers from zero again;
+        /// the first request whose number is still in that table makes the
+        /// library abort (SIGABRT in fllama_inference, seen in Play vitals).
+        /// The library offers no way to clear the table, so the process is
+        /// not kept: the next start is a fresh one.
+        ///
+        /// A model download keeps the process until it finishes; the
+        /// download service calls this again then.
+        fun exitIfUnused() {
+            if (!onDeviceInferenceUsed) return
+            if (aliveScreens.get() > 0) return
+            if (ModelDownloadForegroundService.hasRunningJobs()) return
+            android.util.Log.i("LMMini", "no screen left after on-device inference: ending process")
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
     }
 
     private var deepLinkChannel: MethodChannel? = null
@@ -26,7 +54,19 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        aliveScreens.incrementAndGet()
         handleIntent(intent)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (aliveScreens.decrementAndGet() <= 0) {
+            aliveScreens.set(0)
+            // The generation notification belongs to a generation that
+            // cannot report any more.
+            GenerationForegroundService.stop(this)
+            exitIfUnused()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -78,7 +118,9 @@ class MainActivity : FlutterFragmentActivity() {
                                     sampleRate,
                                 )
                                 runOnUiThread { result.success(out) }
-                            } catch (e: Exception) {
+                            } catch (e: Throwable) {
+                                // Throwable: running out of memory must reach
+                                // the app as an error, not end the process.
                                 runOnUiThread {
                                     result.error("DECODE_FAILED", e.message, null)
                                 }
@@ -105,14 +147,21 @@ class MainActivity : FlutterFragmentActivity() {
                             result.error("INVALID_ARGS", "Missing download args", null)
                             return@setMethodCallHandler
                         }
-                        ModelDownloadForegroundService.start(
-                            this,
-                            jobId,
-                            displayName,
-                            url,
-                            partialPath,
-                        )
-                        result.success(null)
+                        try {
+                            ModelDownloadForegroundService.start(
+                                this,
+                                jobId,
+                                displayName,
+                                url,
+                                partialPath,
+                            )
+                            result.success(null)
+                        } catch (e: Exception) {
+                            // Refused by Android (app in the background, or
+                            // an old version): the app falls back to its own
+                            // downloader instead of crashing.
+                            result.error("START_REFUSED", e.message, null)
+                        }
                     }
                     "cancelDownload" -> {
                         val args = call.arguments as? Map<*, *>
@@ -132,6 +181,10 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getAndroidProfile" -> result.success(androidProfileMap())
+                    "markOnDeviceInferenceUsed" -> {
+                        onDeviceInferenceUsed = true
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -148,8 +201,9 @@ class MainActivity : FlutterFragmentActivity() {
                             result.success(false)
                             return@setMethodCallHandler
                         }
-                        GenerationForegroundService.start(this, modelName, "Chat", kind)
-                        result.success(true)
+                        result.success(
+                            GenerationForegroundService.start(this, modelName, "Chat", kind),
+                        )
                     }
                     "updateActivity" -> {
                         val args = call.arguments as? Map<*, *>

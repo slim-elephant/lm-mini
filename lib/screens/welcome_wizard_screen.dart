@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show Drag;
 import 'package:flutter/material.dart';
 import 'package:lm_mini_premium/lm_mini_premium.dart';
 import 'package:provider/provider.dart';
@@ -69,6 +70,7 @@ class _WelcomeWizardScreenState extends State<WelcomeWizardScreen> {
   void dispose() {
     _downloads.removeListener(_onDownloadTick);
     _pageController.dispose();
+    _lookScroll.dispose();
     super.dispose();
   }
 
@@ -372,9 +374,35 @@ class _WelcomeWizardScreenState extends State<WelcomeWizardScreen> {
       left: 20,
       right: 20,
       bottom: bottom,
-      child: _followOnDeviceDownloadCard(l10n),
+      // The card sits over the page where a thumb starts its swipe. A drag
+      // that begins on it scrolls the page underneath, so the page never
+      // seems stuck; and it has a solid backing, so the page does not show
+      // through it.
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onVerticalDragStart: (details) {
+          if (!_lookScroll.hasClients) return;
+          _lookDrag = _lookScroll.position
+              .drag(details, () => _lookDrag = null);
+        },
+        onVerticalDragUpdate: (details) => _lookDrag?.update(details),
+        onVerticalDragEnd: (details) => _lookDrag?.end(details),
+        onVerticalDragCancel: () => _lookDrag?.cancel(),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: _sheetBg,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: _followOnDeviceDownloadCard(l10n),
+        ),
+      ),
     );
   }
+
+  /// Scrolls the Look & feel page; also driven by drags on the download
+  /// card pinned over it.
+  final ScrollController _lookScroll = ScrollController();
+  Drag? _lookDrag;
 
   Future<void> _openProvider(OnboardingProviderKind kind) async {
     final ok = await showOnboardingProviderConnectSheet(
@@ -859,6 +887,7 @@ class _WelcomeWizardScreenState extends State<WelcomeWizardScreen> {
     return Stack(
       children: [
         ListView(
+          controller: _lookScroll,
           padding: EdgeInsets.fromLTRB(24, 12, 24, bottomPad),
           children: [
             Text(

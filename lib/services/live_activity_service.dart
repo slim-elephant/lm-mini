@@ -25,6 +25,10 @@ String imageGenerationLiveActivityStatusText(double progress) {
 }
 
 String imageGenerationLiveActivityModelName(AppSettings settings) {
+  if (settings.imageGenProvider == 'cloud') {
+    final model = settings.imageGenCloudModel.trim();
+    return model.isNotEmpty ? model : 'Cloud image';
+  }
   final selected = settings.imageGenSelectedModel?.trim();
   if (selected != null && selected.isNotEmpty) return selected;
   switch (settings.imageGenProvider) {

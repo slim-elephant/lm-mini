@@ -8,7 +8,9 @@ import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import '../models/stt_recognition_result.dart';
 import '../utils/whisper_transcript_stabilizer.dart';
+import '../utils/native_model_guard.dart';
 import 'macos_media_permissions.dart';
+import 'speech_worker_guard.dart';
 import 'whisper_model_manager.dart';
 
 /// On-device speech-to-text using sherpa-onnx Whisper, driven by a Silero
@@ -115,6 +117,14 @@ class WhisperSttService {
     }
     _language = normalized;
 
+    // 32-bit phones: no native speech code is touched at all.
+    if (!kIsWeb && Platform.isAndroid && is32BitAndroid) {
+      _isInitialized = true;
+      _isAvailable = false;
+      _errorController.add(k32BitSpeechMessage);
+      return false;
+    }
+
     final ready = await WhisperModelManager.instance.isModelReady();
     if (!ready) {
       _isInitialized = true;
@@ -156,8 +166,19 @@ class WhisperSttService {
     if (_vad != null) return true;
     final ok = await WhisperModelManager.instance.ensureVadModel();
     if (!ok) return false;
-    final vadPath = await WhisperModelManager.instance.resolveVadModelPath();
+    var vadPath = await WhisperModelManager.instance.resolveVadModelPath();
     if (vadPath == null) return false;
+    if (vadLoadProblem(vadPath) != null) {
+      // Cut short by an interrupted download: fetch it again rather than
+      // hand it to native code, which would end the app.
+      debugPrint('🎙️ Voice detector model is damaged — downloading again');
+      try {
+        File(vadPath).deleteSync();
+      } catch (_) {}
+      if (!await WhisperModelManager.instance.ensureVadModel()) return false;
+      vadPath = await WhisperModelManager.instance.resolveVadModelPath();
+      if (vadPath == null || vadLoadProblem(vadPath) != null) return false;
+    }
 
     _vad = sherpa.VoiceActivityDetector(
       config: sherpa.VadModelConfig(
@@ -186,27 +207,31 @@ class WhisperSttService {
     final paths = await WhisperModelManager.instance.resolveModelPaths();
     if (paths == null) return false;
 
+    // Native code ends the app on a damaged or too-large model: find out
+    // here, and say why.
+    final problem = await whisperLoadProblem(paths);
+    if (problem != null) {
+      debugPrint('🎙️ Whisper STT not loaded: $problem');
+      _errorController.add(problem);
+      return false;
+    }
+
     if (_workerIsolate != null) {
       await _shutdownWorker();
     }
 
-    final initPort = ReceivePort();
     final numThreads = Platform.numberOfProcessors > 4 ? 4 : 2;
-    _workerIsolate = await Isolate.spawn(
+    final worker = await spawnSpeechWorker(
       _workerEntryPoint,
-      [
-        initPort.sendPort,
-        paths.encoder,
-        paths.decoder,
-        paths.tokens,
-        numThreads,
-        _language,
-      ],
+      [paths.encoder, paths.decoder, paths.tokens, numThreads, _language],
+      debugName: 'whisper stt',
     );
-
-    final initResult = await initPort.first as List<dynamic>;
-    initPort.close();
-    _workerSendPort = initResult[0] as SendPort;
+    if (worker == null) {
+      _errorController.add('The speech model could not be loaded.');
+      return false;
+    }
+    _workerIsolate = worker.isolate;
+    _workerSendPort = worker.port;
     _workerModelId = WhisperModelManager.instance.selectedModelId;
     return true;
   }

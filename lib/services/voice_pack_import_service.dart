@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import '../models/voice_catalog_entry.dart';
+import '../utils/native_model_guard.dart';
 import 'kokoro_model_manager.dart';
 import 'model_download_service.dart';
 
@@ -287,15 +289,60 @@ class VoicePackImportService {
           'espeak-ng-data missing. Download Kokoro once, or use a pack that includes it.');
     }
 
-    sherpa.initBindings();
+    // A pack from anywhere can hold anything; native code ends the app on a
+    // file it does not understand, so the files are checked first.
+    final modelProblem = onnxFileProblem(pack.modelPath!, minBytes: 64 * 1024);
+    if (modelProblem != null) {
+      throw Exception('The model file is $modelProblem. This pack can\'t be '
+          'used.');
+    }
+    if (tokensFileProblem(pack.tokensPath!) != null) {
+      throw Exception('tokens.txt is missing or empty in this pack.');
+    }
+    final espeakProblem = espeakDataProblem(pack.dataDir!);
+    if (espeakProblem != null) {
+      throw Exception('$espeakProblem is missing. Download Kokoro once, or '
+          'use a pack that includes it.');
+    }
+    if (!kIsWeb && Platform.isAndroid && is32BitAndroid) {
+      throw Exception(k32BitSpeechMessage);
+    }
 
-    final modelConfig = pack.engine == 'kokoro'
+    final tmp = await getTemporaryDirectory();
+    final wavPath = p.join(
+        tmp.path, 'voice_preview_${DateTime.now().millisecondsSinceEpoch}.wav');
+    final job = _PreviewJob(
+      engine: pack.engine,
+      modelPath: pack.modelPath!,
+      voicesPath: pack.voicesPath ?? '',
+      tokensPath: pack.tokensPath!,
+      dataDir: pack.dataDir!,
+      lexiconPath: pack.lexiconPath ?? '',
+      text: text,
+      sid: sid,
+      speed: speed,
+      wavPath: wavPath,
+    );
+    // Loading a voice takes seconds: in its own isolate so the screen keeps
+    // responding, and in turn with the other speech engines.
+    final error = await SpeechEngineGate.run(
+        () => Isolate.run(() => _synthesizePreview(job)));
+    if (error != null) throw Exception(error);
+    await _audio.stop();
+    await _audio.setFilePath(wavPath);
+    await _audio.play();
+  }
+
+  /// Runs in a worker isolate. Returns what went wrong, or null.
+  static String? _synthesizePreview(_PreviewJob job) {
+    sherpa.initBindings();
+    final modelConfig = job.engine == 'kokoro'
         ? sherpa.OfflineTtsModelConfig(
             kokoro: sherpa.OfflineTtsKokoroModelConfig(
-              model: pack.modelPath!,
-              voices: pack.voicesPath ?? '',
-              tokens: pack.tokensPath!,
-              dataDir: pack.dataDir!,
+              model: job.modelPath,
+              voices: job.voicesPath,
+              tokens: job.tokensPath,
+              dataDir: job.dataDir,
               lengthScale: 1.0,
             ),
             numThreads: 2,
@@ -303,29 +350,26 @@ class VoicePackImportService {
           )
         : sherpa.OfflineTtsModelConfig(
             vits: sherpa.OfflineTtsVitsModelConfig(
-              model: pack.modelPath!,
-              tokens: pack.tokensPath!,
-              dataDir: pack.dataDir!,
-              lexicon: pack.lexiconPath ?? '',
+              model: job.modelPath,
+              tokens: job.tokensPath,
+              dataDir: job.dataDir,
+              lexicon: job.lexiconPath,
               lengthScale: 1.0,
             ),
             numThreads: 2,
             debug: false,
           );
-
     final tts = sherpa.OfflineTts(sherpa.OfflineTtsConfig(model: modelConfig));
     try {
-      final audio = tts.generate(text: text, sid: sid, speed: speed);
+      final audio =
+          tts.generate(text: job.text, sid: job.sid, speed: job.speed);
       if (audio.samples.isEmpty) {
-        throw Exception('Empty audio — wrong engine or missing lexicon?');
+        return 'Empty audio — wrong engine or missing lexicon?';
       }
-      final tmp = await getTemporaryDirectory();
-      final wavPath = p.join(
-          tmp.path, 'voice_preview_${DateTime.now().millisecondsSinceEpoch}.wav');
-      _writeWav(wavPath, audio.samples, audio.sampleRate);
-      await _audio.stop();
-      await _audio.setFilePath(wavPath);
-      await _audio.play();
+      _writeWav(job.wavPath, audio.samples, audio.sampleRate);
+      return null;
+    } catch (e) {
+      return e.toString();
     } finally {
       tts.free();
     }
@@ -428,4 +472,31 @@ class VoicePackImportService {
     }
     File(path).writeAsBytesSync(buffer.buffer.asUint8List());
   }
+}
+
+/// What a voice preview needs, in a form that can be sent to an isolate.
+class _PreviewJob {
+  final String engine;
+  final String modelPath;
+  final String voicesPath;
+  final String tokensPath;
+  final String dataDir;
+  final String lexiconPath;
+  final String text;
+  final int sid;
+  final double speed;
+  final String wavPath;
+
+  const _PreviewJob({
+    required this.engine,
+    required this.modelPath,
+    required this.voicesPath,
+    required this.tokensPath,
+    required this.dataDir,
+    required this.lexiconPath,
+    required this.text,
+    required this.sid,
+    required this.speed,
+    required this.wavPath,
+  });
 }

@@ -165,6 +165,7 @@ class HomeSyncSnapshot {
     this.personasEnabled = false,
     this.personasUpdatedAt,
     this.known,
+    this.knownPersonas,
     this.deletedPersonas = const [],
     this.deletedMemories = const [],
     this.files = const [],
@@ -201,6 +202,38 @@ class HomeSyncSnapshot {
   /// chats that differ; an older host ignores it and sends everything.
   final Map<String, String>? known;
 
+  /// What the sender has of the checked personas (`id → entry`, see
+  /// [HomeSyncManifest.personaEntry]). Phone → Mac: the Mac answers with
+  /// only the personas that differ. Mac → phone: what the Mac holds after
+  /// the merge, so the phone sends a persona (and its picture) again only
+  /// when it changed. Older devices ignore it and send every persona.
+  final Map<String, String>? knownPersonas;
+
+  /// Same snapshot with a different persona payload list.
+  HomeSyncSnapshot withPersonas(
+    List<HomeSyncPersona> items, {
+    Map<String, String>? knownPersonas,
+  }) =>
+      HomeSyncSnapshot(
+        folders: folders,
+        conversations: conversations,
+        deletedConversations: deletedConversations,
+        deletedFolders: deletedFolders,
+        personaCatalog: personaCatalog,
+        personas: items,
+        syncPersonaIds: syncPersonaIds,
+        personasEnabled: personasEnabled,
+        personasUpdatedAt: personasUpdatedAt,
+        known: known,
+        knownPersonas: knownPersonas ?? this.knownPersonas,
+        deletedPersonas: deletedPersonas,
+        deletedMemories: deletedMemories,
+        files: files,
+        wantFiles: wantFiles,
+        unavailableFiles: unavailableFiles,
+        fileSync: fileSync,
+      );
+
   /// Same snapshot with a different chat list (host: send only changes).
   HomeSyncSnapshot withConversations(List<HomeSyncConversation> items) =>
       HomeSyncSnapshot(
@@ -236,6 +269,7 @@ class HomeSyncSnapshot {
         personasEnabled: personasEnabled,
         personasUpdatedAt: personasUpdatedAt,
         known: known,
+        knownPersonas: knownPersonas,
         deletedPersonas: deletedPersonas,
         deletedMemories: deletedMemories,
         files: files,
@@ -267,6 +301,7 @@ class HomeSyncSnapshot {
         if (personasUpdatedAt != null)
           'personasUpdatedAt': personasUpdatedAt!.toIso8601String(),
         if (known != null) 'known': known,
+        if (knownPersonas != null) 'knownPersonas': knownPersonas,
         if (deletedPersonas.isNotEmpty)
           'deletedPersonas': deletedPersonas.map((t) => t.toJson()).toList(),
         if (deletedMemories.isNotEmpty)
@@ -334,6 +369,12 @@ class HomeSyncSnapshot {
                 e.key.toString(): e.value.toString(),
             }
           : null,
+      knownPersonas: json['knownPersonas'] is Map
+          ? {
+              for (final e in (json['knownPersonas'] as Map).entries)
+                e.key.toString(): e.value.toString(),
+            }
+          : null,
     );
   }
 }
@@ -350,6 +391,29 @@ abstract final class HomeSyncManifest {
   /// Message count from a `messageFingerprints` value.
   static int messageCount(String? fingerprint) =>
       fingerprint == null ? 0 : int.tryParse(fingerprint.split('|').first) ?? 0;
+
+  /// One line describing a persona and its memories, computed the same way
+  /// on both devices. The picture is not part of it: a persona edit (new
+  /// picture included) changes `updatedAt`. Uses the wall-clock text of
+  /// `updatedAt`, which survives the trip between time zones unchanged.
+  static String personaEntry(
+    SystemPrompt prompt,
+    List<Map<String, dynamic>> memories,
+  ) {
+    final keys = [
+      for (final m in memories)
+        '${HomeSyncMerge.memoryKey(m)}|${m['category'] ?? 'general'}',
+    ]..sort();
+    // FNV-1a, 32 bit.
+    var hash = 0x811c9dc5;
+    for (final key in keys) {
+      for (final unit in key.codeUnits) {
+        hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+      }
+      hash = ((hash ^ 0x0a) * 0x01000193) & 0xffffffff;
+    }
+    return '${prompt.updatedAt.toIso8601String()}|${keys.length}|$hash';
+  }
 
   /// An untouched New Chat: never synced.
   static bool isEmptyDraft(ChatConversation c, int messageCount) =>

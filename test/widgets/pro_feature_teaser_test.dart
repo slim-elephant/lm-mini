@@ -19,6 +19,7 @@ void main() {
     PaywallFeature.cloudBackup,
     PaywallFeature.huggingFace,
     PaywallFeature.memory,
+    PaywallFeature.characterSprites,
   ];
 
   for (final feature in animated) {
@@ -38,7 +39,7 @@ void main() {
           ),
         ));
         // Step through the whole loop; any overflow throws here.
-        for (var i = 0; i < 14; i++) {
+        for (var i = 0; i < 28; i++) {
           await tester.pump(const Duration(milliseconds: 400));
         }
         expect(tester.takeException(), isNull);

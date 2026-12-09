@@ -22,4 +22,5 @@ enum PaywallFeature {
   appLock,
   urlReader,
   storage,
+  characterSprites,
 }

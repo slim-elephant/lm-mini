@@ -24,6 +24,17 @@ class FoldersWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
+        WidgetHelpers.safely("Folders") {
+            update(context, appWidgetManager, appWidgetIds, widgetData)
+        }
+    }
+
+    private fun update(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+        widgetData: SharedPreferences,
+    ) {
         val folders = WidgetHelpers.jsonArray(widgetData, "folders_json")
         val count = folders.length().coerceAtMost(rows.size)
 

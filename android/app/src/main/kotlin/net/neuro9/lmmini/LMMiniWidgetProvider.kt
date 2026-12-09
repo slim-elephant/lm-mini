@@ -15,11 +15,26 @@ class LMMiniWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
-        val msgCount = widgetData.getInt("total_messages", 0)
-        val tokensIn = widgetData.getInt("total_tokens_in", 0)
-        val tokensOut = widgetData.getInt("total_tokens_out", 0)
-        val isPremium = widgetData.getBoolean("is_premium", false)
-        val prompt = widgetData.getString("automated_prompt", null)
+        WidgetHelpers.safely("Stats") {
+            update(context, appWidgetManager, appWidgetIds, widgetData)
+        }
+    }
+
+    private fun update(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+        widgetData: SharedPreferences,
+    ) {
+        // Token totals pass two billion for heavy users and are then saved
+        // as a Long.
+        val msgCount = WidgetHelpers.int(widgetData, "total_messages")
+        val tokensIn = (WidgetHelpers.long(widgetData, "total_tokens_in") / 1000)
+            .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val tokensOut = (WidgetHelpers.long(widgetData, "total_tokens_out") / 1000)
+            .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val isPremium = WidgetHelpers.bool(widgetData, "is_premium")
+        val prompt = WidgetHelpers.string(widgetData, "automated_prompt")
             ?: context.getString(R.string.widget_tap_to_chat)
 
         appWidgetIds.forEach { widgetId ->
@@ -31,11 +46,11 @@ class LMMiniWidgetProvider : HomeWidgetProvider() {
                 )
                 setTextViewText(
                     R.id.widget_stat_tokens_in,
-                    context.getString(R.string.widget_tokens_in, tokensIn / 1000),
+                    context.getString(R.string.widget_tokens_in, tokensIn),
                 )
                 setTextViewText(
                     R.id.widget_stat_tokens_out,
-                    context.getString(R.string.widget_tokens_out, tokensOut / 1000),
+                    context.getString(R.string.widget_tokens_out, tokensOut),
                 )
                 setTextViewText(R.id.widget_subtitle, prompt)
                 setViewVisibility(

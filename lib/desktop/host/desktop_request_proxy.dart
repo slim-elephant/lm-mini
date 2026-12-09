@@ -156,6 +156,7 @@ class DesktopRequestProxy {
       final result = await HomeSyncService.instance.handleHostHttp(
         method: method,
         body: bodyStr,
+        view: Uri.tryParse(path)?.queryParameters['view'],
       );
       _sendJson(send, id, result.status, result.body);
       return;
@@ -1239,12 +1240,41 @@ class DesktopRequestProxy {
       'status': status,
       'headers': {'content-type': 'application/json'},
     });
-    send({
-      'type': 'response-chunk',
-      'id': id,
-      'data': payload,
-    });
+    for (final piece in jsonChunks(payload)) {
+      send({'type': 'response-chunk', 'id': id, 'data': piece});
+    }
     send({'type': 'response-end', 'id': id});
+  }
+
+  /// A JSON reply is sent in frames of this many characters. One frame of
+  /// several megabytes (a sync reply carrying pictures) reached the phone
+  /// only once all of it had crossed the relay: no headers and no bytes for
+  /// half a minute, which the phone took for a dead connection.
+  static const jsonChunkChars = 48 * 1024;
+
+  /// [payload] in pieces of at most [size] characters, never splitting a
+  /// surrogate pair (each piece is encoded to UTF-8 on its own).
+  @visibleForTesting
+  static Iterable<String> jsonChunks(
+    String payload, {
+    int size = jsonChunkChars,
+  }) sync* {
+    if (payload.length <= size) {
+      yield payload;
+      return;
+    }
+    var start = 0;
+    while (start < payload.length) {
+      var end = start + size;
+      if (end >= payload.length) {
+        end = payload.length;
+      } else {
+        final last = payload.codeUnitAt(end - 1);
+        if (last >= 0xD800 && last <= 0xDBFF && end - 1 > start) end--;
+      }
+      yield payload.substring(start, end);
+      start = end;
+    }
   }
 
   static void _sendEmpty(

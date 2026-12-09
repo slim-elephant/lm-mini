@@ -6496,6 +6496,18 @@ abstract class AppLocalizations {
   /// **'How long a single reply can be. Higher = longer answers (and more wait).'**
   String get maxOutputTokensSubtitle;
 
+  /// No description provided for @maxTokensOverContextWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'More than the {context} context this model can use. Your message and the reply have to fit together, so keep this well below {context}.'**
+  String maxTokensOverContextWarning(String context);
+
+  /// No description provided for @loadedContextDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'LM Studio has this model loaded with {loaded}. Reload it to use this setting.'**
+  String loadedContextDiffers(String loaded);
+
   /// No description provided for @contextWindow.
   ///
   /// In en, this message translates to:
@@ -12666,6 +12678,744 @@ abstract class AppLocalizations {
   /// **'Expressions'**
   String get personaExpressionsTitle;
 
+  /// No description provided for @appearancePersonaSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Persona'**
+  String get appearancePersonaSection;
+
+  /// No description provided for @outfitStoryAskShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask first'**
+  String get outfitStoryAskShort;
+
+  /// No description provided for @outfitStoryAutoShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get outfitStoryAutoShort;
+
+  /// No description provided for @chatOutfitChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed into {name}'**
+  String chatOutfitChanged(String name);
+
+  /// No description provided for @chatOutfitChangedDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the default outfit'**
+  String get chatOutfitChangedDefault;
+
+  /// No description provided for @chatOutfitUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get chatOutfitUndo;
+
+  /// No description provided for @chatOutfitWants.
+  ///
+  /// In en, this message translates to:
+  /// **'{persona} wants a new outfit: {outfit}'**
+  String chatOutfitWants(String persona, String outfit);
+
+  /// No description provided for @chatOutfitCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get chatOutfitCreate;
+
+  /// No description provided for @chatOutfitCreating.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating {outfit}…'**
+  String chatOutfitCreating(String outfit);
+
+  /// No description provided for @chatWardrobeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s outfits'**
+  String chatWardrobeTitle(String name);
+
+  /// No description provided for @appearanceOutfitFromStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Outfit changes'**
+  String get appearanceOutfitFromStory;
+
+  /// No description provided for @appearanceOutfitFromStorySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The character changes clothes when the story calls for it'**
+  String get appearanceOutfitFromStorySubtitle;
+
+  /// No description provided for @outfitStoryOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get outfitStoryOff;
+
+  /// No description provided for @outfitStoryAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask before new ones'**
+  String get outfitStoryAsk;
+
+  /// No description provided for @outfitStoryAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Create new ones'**
+  String get outfitStoryAuto;
+
+  /// No description provided for @appearanceSendLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the character its own look'**
+  String get appearanceSendLook;
+
+  /// No description provided for @appearanceSendLookSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares the persona\'s picture with the A.I model. Vision models get it when a chat starts and when the outfit changes'**
+  String get appearanceSendLookSubtitle;
+
+  /// No description provided for @spriteGenerateFullBodyOutfitHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Head to feet. Off keeps the framing of the default set.'**
+  String get spriteGenerateFullBodyOutfitHelp;
+
+  /// No description provided for @personaOutfitExpressions.
+  ///
+  /// In en, this message translates to:
+  /// **'Expressions to make'**
+  String get personaOutfitExpressions;
+
+  /// No description provided for @personaOutfitNeutralOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only outfit'**
+  String get personaOutfitNeutralOnly;
+
+  /// No description provided for @personaOutfitSamePoses.
+  ///
+  /// In en, this message translates to:
+  /// **'Same poses as the default set'**
+  String get personaOutfitSamePoses;
+
+  /// No description provided for @personaOutfitSamePosesHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Each default expression is redressed. Turn off for new poses in this outfit.'**
+  String get personaOutfitSamePosesHelp;
+
+  /// No description provided for @spriteGenerateFullBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Full body'**
+  String get spriteGenerateFullBody;
+
+  /// No description provided for @spriteGenerateFullBodyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Head to feet. Off frames new pictures like the character\'s own picture.'**
+  String get spriteGenerateFullBodyHelp;
+
+  /// No description provided for @spriteJobsBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Something is already being generated. Wait for it to finish, or stop it first.'**
+  String get spriteJobsBusy;
+
+  /// No description provided for @spriteJobsQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to the queue. It starts when the current one finishes.'**
+  String get spriteJobsQueued;
+
+  /// No description provided for @spriteRegenerateWordsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expression and pose'**
+  String get spriteRegenerateWordsLabel;
+
+  /// No description provided for @spriteRegenerateWordsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the words to get a different result for this picture only.'**
+  String get spriteRegenerateWordsHelp;
+
+  /// No description provided for @spriteJobsWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more waiting'**
+  String spriteJobsWaiting(int count);
+
+  /// No description provided for @spriteJobsScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Generating scene…'**
+  String get spriteJobsScene;
+
+  /// No description provided for @spriteJobsSceneDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene ready'**
+  String get spriteJobsSceneDone;
+
+  /// No description provided for @personaOutfitsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Outfits'**
+  String get personaOutfitsTitle;
+
+  /// No description provided for @personaLookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Look in chat'**
+  String get personaLookTitle;
+
+  /// No description provided for @personaExpressionsCountOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{have} of {total}'**
+  String personaExpressionsCountOf(int have, int total);
+
+  /// No description provided for @personaSceneShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture behind this character\'s chats'**
+  String get personaSceneShort;
+
+  /// No description provided for @personaExpressionsAvatarFramingHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom the small chat avatar onto the face'**
+  String get personaExpressionsAvatarFramingHelp;
+
+  /// No description provided for @personaExpressionsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About expressions'**
+  String get personaExpressionsAbout;
+
+  /// No description provided for @spriteGenerateKeepHead.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the head in place'**
+  String get spriteGenerateKeepHead;
+
+  /// No description provided for @spriteGenerateKeepHeadHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Needed for one message avatar framing to fit every expression. Turn off for freer poses and body language.'**
+  String get spriteGenerateKeepHeadHelp;
+
+  /// No description provided for @spritePromptFreePose.
+  ///
+  /// In en, this message translates to:
+  /// **'Face and free pose (editing models)'**
+  String get spritePromptFreePose;
+
+  /// No description provided for @spriteJobsStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop generating'**
+  String get spriteJobsStop;
+
+  /// No description provided for @imageServerInvalidAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'This address isn\'t valid. It should look like http://192.168.1.50:8188'**
+  String get imageServerInvalidAddress;
+
+  /// No description provided for @imageServerUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach a server at this address. Check that it is running and on the same network, or use Find on network.'**
+  String get imageServerUnreachable;
+
+  /// No description provided for @imageServerOtherProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Something answered at this address, but not as this kind of image server. Check the backend and the port.'**
+  String get imageServerOtherProblem;
+
+  /// No description provided for @imageServerFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find on network'**
+  String get imageServerFind;
+
+  /// No description provided for @imageServerScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking on your network…'**
+  String get imageServerScanning;
+
+  /// No description provided for @imageServerNoneFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No ComfyUI or AUTOMATIC1111 found. Check that it is running and started with --listen, so other devices can reach it.'**
+  String get imageServerNoneFound;
+
+  /// No description provided for @imageServerThisComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer'**
+  String get imageServerThisComputer;
+
+  /// No description provided for @imageServerNeedsLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs login'**
+  String get imageServerNeedsLogin;
+
+  /// No description provided for @spriteGenerateSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Smaller, faster images'**
+  String get spriteGenerateSmall;
+
+  /// No description provided for @spriteGenerateSmallHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'About half the time per image, a little less sharp.'**
+  String get spriteGenerateSmallHelp;
+
+  /// No description provided for @spriteJobsStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Generating in the background. You can keep using the app.'**
+  String get spriteJobsStarted;
+
+  /// No description provided for @spriteJobsProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} expressions'**
+  String spriteJobsProgress(int done, int total);
+
+  /// No description provided for @spriteJobsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 expression failed} other{{count} expressions failed}}'**
+  String spriteJobsFailed(int count);
+
+  /// No description provided for @spriteGenerateAppearanceNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the character\'s appearance, or start from a picture.'**
+  String get spriteGenerateAppearanceNeeded;
+
+  /// No description provided for @spriteGenerateAppearanceOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. The picture already shows the look.'**
+  String get spriteGenerateAppearanceOptional;
+
+  /// No description provided for @spriteGeneratePoses.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the pose too'**
+  String get spriteGeneratePoses;
+
+  /// No description provided for @spriteGeneratePosesHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Arms and body follow the mood.'**
+  String get spriteGeneratePosesHelp;
+
+  /// No description provided for @personaOutfitDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get personaOutfitDefault;
+
+  /// No description provided for @personaOutfitNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New outfit'**
+  String get personaOutfitNew;
+
+  /// No description provided for @personaOutfitPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a picture of the clothing'**
+  String get personaOutfitPicture;
+
+  /// No description provided for @personaOutfitPictureHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The outfit is copied from this picture. Words above are optional.'**
+  String get personaOutfitPictureHelp;
+
+  /// No description provided for @personaOutfitPreviewButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get personaOutfitPreviewButton;
+
+  /// No description provided for @personaOutfitPreviewMaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Making a preview…'**
+  String get personaOutfitPreviewMaking;
+
+  /// No description provided for @personaOutfitPreviewHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Happy with it? Use it, then choose the expressions to make.'**
+  String get personaOutfitPreviewHelp;
+
+  /// No description provided for @personaOutfitPreviewChange.
+  ///
+  /// In en, this message translates to:
+  /// **'What to change (optional)'**
+  String get personaOutfitPreviewChange;
+
+  /// No description provided for @personaOutfitPreviewChangeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. longer sleeves, hands on hips'**
+  String get personaOutfitPreviewChangeHint;
+
+  /// No description provided for @personaOutfitPreviewUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this'**
+  String get personaOutfitPreviewUse;
+
+  /// No description provided for @personaOutfitPreviewStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Regenerate to apply these changes.'**
+  String get personaOutfitPreviewStale;
+
+  /// No description provided for @personaOutfitName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get personaOutfitName;
+
+  /// No description provided for @personaOutfitNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Evening, Armor, Beach…'**
+  String get personaOutfitNameHint;
+
+  /// No description provided for @personaOutfitDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Clothing'**
+  String get personaOutfitDescription;
+
+  /// No description provided for @personaOutfitDescriptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'an elegant red evening gown'**
+  String get personaOutfitDescriptionHint;
+
+  /// No description provided for @personaOutfitNeedsPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a neutral expression or an avatar first, so there is a character to dress.'**
+  String get personaOutfitNeedsPicture;
+
+  /// No description provided for @personaOutfitDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete outfit'**
+  String get personaOutfitDelete;
+
+  /// No description provided for @personaOutfitDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the outfit {name} and its expressions?'**
+  String personaOutfitDeleteConfirm(String name);
+
+  /// No description provided for @spritePromptsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Expression prompts'**
+  String get spritePromptsTitle;
+
+  /// No description provided for @spritePromptsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Instructions used to generate expressions, poses and outfits'**
+  String get spritePromptsSubtitle;
+
+  /// No description provided for @spritePromptsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The words in curly braces are filled in for each image. A white background is added when Remove background is on. Clear a box to go back to the default.'**
+  String get spritePromptsHelp;
+
+  /// No description provided for @spritePromptFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Face only (editing models)'**
+  String get spritePromptFace;
+
+  /// No description provided for @spritePromptPose.
+  ///
+  /// In en, this message translates to:
+  /// **'Face and pose (editing models)'**
+  String get spritePromptPose;
+
+  /// No description provided for @spritePromptPortrait.
+  ///
+  /// In en, this message translates to:
+  /// **'From the avatar (editing models)'**
+  String get spritePromptPortrait;
+
+  /// No description provided for @spritePromptOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Outfit (editing models)'**
+  String get spritePromptOutfit;
+
+  /// No description provided for @spritePromptOutfitPose.
+  ///
+  /// In en, this message translates to:
+  /// **'Outfit with a new pose (editing models)'**
+  String get spritePromptOutfitPose;
+
+  /// No description provided for @spritePromptDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Other models'**
+  String get spritePromptDescription;
+
+  /// No description provided for @teaserSpritesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters that react'**
+  String get teaserSpritesTitle;
+
+  /// No description provided for @teaserSpritesPoint1.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate a full set of expressions and poses from one picture'**
+  String get teaserSpritesPoint1;
+
+  /// No description provided for @teaserSpritesPoint2.
+  ///
+  /// In en, this message translates to:
+  /// **'Dress the same character in new outfits'**
+  String get teaserSpritesPoint2;
+
+  /// No description provided for @teaserSpritesPoint3.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate a scene behind the chat'**
+  String get teaserSpritesPoint3;
+
+  /// No description provided for @teaserSpritesDemoMsg1.
+  ///
+  /// In en, this message translates to:
+  /// **'I got the job!'**
+  String get teaserSpritesDemoMsg1;
+
+  /// No description provided for @teaserSpritesDemoMsg2.
+  ///
+  /// In en, this message translates to:
+  /// **'They cancelled our trip.'**
+  String get teaserSpritesDemoMsg2;
+
+  /// No description provided for @teaserSpritesChipExpressions.
+  ///
+  /// In en, this message translates to:
+  /// **'Expressions'**
+  String get teaserSpritesChipExpressions;
+
+  /// No description provided for @teaserSpritesChipOutfits.
+  ///
+  /// In en, this message translates to:
+  /// **'Outfits'**
+  String get teaserSpritesChipOutfits;
+
+  /// No description provided for @teaserSpritesChipScenes.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenes'**
+  String get teaserSpritesChipScenes;
+
+  /// No description provided for @premiumCharacterSprites.
+  ///
+  /// In en, this message translates to:
+  /// **'Character sprites'**
+  String get premiumCharacterSprites;
+
+  /// No description provided for @premiumCharacterSpritesTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Expressions, outfits and scenes'**
+  String get premiumCharacterSpritesTagline;
+
+  /// No description provided for @premiumCharacterSpritesDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate expressions, poses, outfits and scenes for a character from one picture, using your own image server.'**
+  String get premiumCharacterSpritesDescription;
+
+  /// No description provided for @personaSceneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene'**
+  String get personaSceneTitle;
+
+  /// No description provided for @personaSceneSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture behind this character\'s chats. A wallpaper set for one chat still wins.'**
+  String get personaSceneSubtitle;
+
+  /// No description provided for @personaSceneChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose picture'**
+  String get personaSceneChoose;
+
+  /// No description provided for @personaSceneGenerateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate scene'**
+  String get personaSceneGenerateTitle;
+
+  /// No description provided for @personaScenePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the place'**
+  String get personaScenePrompt;
+
+  /// No description provided for @spriteGenerateFromPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from the character\'s picture'**
+  String get spriteGenerateFromPicture;
+
+  /// No description provided for @spriteGenerateFromPictureHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the same face and outfit across expressions.'**
+  String get spriteGenerateFromPictureHelp;
+
+  /// No description provided for @spriteGenerateRemoveBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove background'**
+  String get spriteGenerateRemoveBackground;
+
+  /// No description provided for @spriteGeneratePictureIgnored.
+  ///
+  /// In en, this message translates to:
+  /// **'Your image server couldn\'t use the character\'s picture, so these came from the description only.'**
+  String get spriteGeneratePictureIgnored;
+
+  /// No description provided for @appearanceSpriteAutoGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create missing expressions while chatting'**
+  String get appearanceSpriteAutoGenerate;
+
+  /// No description provided for @appearanceSpriteAutoGenerateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro · After a reply with a new mood, your image server makes that expression'**
+  String get appearanceSpriteAutoGenerateSubtitle;
+
+  /// No description provided for @spritePanelCreating.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating {label}…'**
+  String spritePanelCreating(String label);
+
+  /// No description provided for @characterCardAddExpressionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add expressions?'**
+  String get characterCardAddExpressionsTitle;
+
+  /// No description provided for @characterCardAddExpressionsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s face can change with the mood of each reply. Import a sprite set or generate one now.'**
+  String characterCardAddExpressionsBody(String name);
+
+  /// No description provided for @characterCardAddExpressionsLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get characterCardAddExpressionsLater;
+
+  /// No description provided for @appearanceSpriteSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Sprite size'**
+  String get appearanceSpriteSize;
+
+  /// No description provided for @appearanceSpritePosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Sprite position'**
+  String get appearanceSpritePosition;
+
+  /// No description provided for @spriteSizeSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get spriteSizeSmall;
+
+  /// No description provided for @spriteSizeMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get spriteSizeMedium;
+
+  /// No description provided for @spriteSizeLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get spriteSizeLarge;
+
+  /// No description provided for @spritePositionLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get spritePositionLeft;
+
+  /// No description provided for @spritePositionCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Middle'**
+  String get spritePositionCenter;
+
+  /// No description provided for @spritePositionRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get spritePositionRight;
+
+  /// No description provided for @personaExpressionsAvatarFraming.
+  ///
+  /// In en, this message translates to:
+  /// **'Message avatar framing'**
+  String get personaExpressionsAvatarFraming;
+
+  /// No description provided for @personaExpressionsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None yet'**
+  String get personaExpressionsNone;
+
+  /// No description provided for @personaExpressionsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 expression} other{{count} expressions}}'**
+  String personaExpressionsCount(int count);
+
   /// No description provided for @personaExpressionsSubtitle.
   ///
   /// In en, this message translates to:
@@ -13367,6 +14117,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New Persona'**
   String get newPersonaLabel;
+
+  /// No description provided for @personaReorderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder personas'**
+  String get personaReorderTitle;
+
+  /// No description provided for @personaReorderHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag a persona to change its place on the home screen.'**
+  String get personaReorderHelp;
+
+  /// No description provided for @personaReorderButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder'**
+  String get personaReorderButton;
 
   /// No description provided for @fabChatLabel.
   ///
@@ -14255,6 +15023,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pick exactly what to delete, biggest first'**
   String get teaserStoragePoint3;
+
+  /// No description provided for @agentMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get agentMode;
+
+  /// No description provided for @agentModeEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Task mode on: the model plans and works step by step'**
+  String get agentModeEnabled;
+
+  /// No description provided for @agentModeDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Task mode off'**
+  String get agentModeDisabled;
+
+  /// No description provided for @agentTaskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get agentTaskTitle;
+
+  /// No description provided for @agentTasksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks in this chat'**
+  String get agentTasksTitle;
+
+  /// No description provided for @agentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe a task…'**
+  String get agentHint;
+
+  /// No description provided for @agentWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Working…'**
+  String get agentWorking;
+
+  /// No description provided for @agentFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get agentFinished;
+
+  /// No description provided for @agentStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get agentStopped;
+
+  /// No description provided for @agentBrowserOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening {site}'**
+  String agentBrowserOpening(String site);
+
+  /// No description provided for @agentBrowserSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for {query}'**
+  String agentBrowserSearching(String query);
+
+  /// No description provided for @agentBrowserClicking.
+  ///
+  /// In en, this message translates to:
+  /// **'Clicking {label}'**
+  String agentBrowserClicking(String label);
+
+  /// No description provided for @agentBrowserClickingPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Clicking'**
+  String get agentBrowserClickingPlain;
+
+  /// No description provided for @agentBrowserTyping.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing {text}'**
+  String agentBrowserTyping(String text);
+
+  /// No description provided for @agentBrowserScrolling.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrolling'**
+  String get agentBrowserScrolling;
+
+  /// No description provided for @agentBrowserReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the page'**
+  String get agentBrowserReading;
+
+  /// No description provided for @agentBrowserTakeOver.
+  ///
+  /// In en, this message translates to:
+  /// **'You can use the page yourself here, for example to sign in.'**
+  String get agentBrowserTakeOver;
+
+  /// No description provided for @agentBrowserDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The task has finished. Close the browser when you are done.'**
+  String get agentBrowserDone;
+
+  /// No description provided for @agentBrowserOpenExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in your browser'**
+  String get agentBrowserOpenExternal;
+
+  /// No description provided for @agentBrowserSmaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Make smaller'**
+  String get agentBrowserSmaller;
+
+  /// No description provided for @agentBrowserLarger.
+  ///
+  /// In en, this message translates to:
+  /// **'Make larger'**
+  String get agentBrowserLarger;
+
+  /// No description provided for @agentBrowsedPages.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Browsed 1 page} other{Browsed {count} pages}}'**
+  String agentBrowsedPages(int count);
+
+  /// No description provided for @agentBrowsedActions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 action} other{{count} actions}}'**
+  String agentBrowsedActions(int count);
 }
 
 class _AppLocalizationsDelegate

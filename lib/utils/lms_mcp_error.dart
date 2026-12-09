@@ -27,6 +27,38 @@ abstract final class LmsMcpError {
   static const proToolsUserMessage =
       'Pro tools (Search / Sandbox) are temporarily unavailable. Please try again in a moment.';
 
+  static const proSearchNotConfirmedMessage =
+      "Pro Search couldn't confirm your Pro subscription, so the search "
+      "didn't run. Try again in a minute. If it keeps happening, contact support.";
+
+  static const sandboxNotConfirmedMessage =
+      "Code Sandbox couldn't confirm your Pro subscription, so the code "
+      "didn't run. Try again in a minute. If it keeps happening, contact support.";
+
+  /// Mini's search / sandbox server refused the call because it could not
+  /// confirm Pro for this account ("Premium subscription required for …").
+  static bool isProNotConfirmed(Object? error) =>
+      _lower(error).contains('premium subscription required');
+
+  static final _mcpErrorPrefix = RegExp(r'^mcp error -?\d+:\s*', caseSensitive: false);
+
+  /// Banner text when a reply comes back empty after an MCP tool failed
+  /// (LM Studio `tool_call.failure`), instead of blaming max tokens.
+  static String toolFailureUserMessage(String? reason, {String? toolName}) {
+    final text = (reason ?? '').trim().replaceFirst(_mcpErrorPrefix, '');
+    final tool = (toolName ?? '').trim();
+    if (isProNotConfirmed(text)) {
+      final sandbox = tool == 'run_code' ||
+          text.toLowerCase().contains('code sandbox');
+      return sandbox ? sandboxNotConfirmedMessage : proSearchNotConfirmedMessage;
+    }
+    final who = tool.isEmpty ? 'A tool' : 'The tool "$tool"';
+    if (text.isEmpty) {
+      return '$who failed, so the model had nothing to answer with. Try again.';
+    }
+    return '$who failed: $text';
+  }
+
   static final _pluginId = RegExp(
     r"""mcp/([A-Za-z0-9][A-Za-z0-9._-]*)""",
     caseSensitive: false,

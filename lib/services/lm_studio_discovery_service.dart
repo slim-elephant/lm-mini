@@ -1,3 +1,4 @@
+import '../utils/lan_port_sweep.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -180,25 +181,32 @@ class LmStudioDiscoveryService {
       final octets = local.split('.');
       if (octets.length == 4) {
         final prefix = '${octets[0]}.${octets[1]}.${octets[2]}';
-        var hostSuffix = 1;
-
-        Future<void> worker() async {
-          while (true) {
-            final current = hostSuffix++;
-            if (current > 254) break;
-
-            final host = '$prefix.$current';
-            if (host == local) continue;
-
-            await probeHost(host, thisMachine: false);
-          }
+        // The sweep of the whole network runs off the UI thread; only the
+        // few addresses that answer are looked at here.
+        final probes = <Future<void>>[];
+        await for (final open in sweepOpenPorts(
+          prefix: prefix,
+          ports: ports,
+          skipHost: local,
+          timeout: socketTimeout,
+          concurrency: concurrency,
+        )) {
+          probes.add(() async {
+            final candidate = await _probeHostPort(
+              host: open.host,
+              port: open.port,
+              // It answered a moment ago: give the second look more time.
+              socketTimeout: const Duration(milliseconds: 700),
+              thisMachine: false,
+            );
+            if (candidate != null) {
+              hits[candidate.url] = candidate;
+              resolveHostname(open.host, thisMachine: false);
+              emit();
+            }
+          }());
         }
-
-        final workers = List.generate(
-          concurrency.clamp(1, 128),
-          (_) => worker(),
-        );
-        await Future.wait(workers);
+        await Future.wait(probes);
         emit();
       }
     }
@@ -249,6 +257,12 @@ class LmStudioDiscoveryService {
       return null;
     }
   }
+
+  /// This device's address on the local network, for other scanners.
+  Future<String?> localPrivateIpv4() => _findPrivateIpv4();
+
+  /// Whether 127.0.0.1 reaches a computer (desktop, or a simulator).
+  Future<bool> shouldProbeLoopback() => _shouldProbeLoopback();
 
   /// iOS/Android simulators share the host's network and can use 127.0.0.1.
   Future<bool> _shouldProbeLoopback() async {

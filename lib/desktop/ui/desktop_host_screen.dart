@@ -6,9 +6,11 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../models/paywall_feature.dart';
 import '../../pro/pro_features.dart';
 import '../../providers/settings_provider.dart';
 import '../../screens/local_models_screen.dart';
+import '../../screens/subscription_screen.dart';
 import '../../services/kokoro_model_manager.dart';
 import '../../utils/layout_utils.dart';
 import '../../widgets/desktop_settings_controls.dart';
@@ -359,7 +361,7 @@ class _DesktopHostScreenState extends State<DesktopHostScreen> {
         ),
         const SizedBox(height: 4),
         _sectionHint(
-          !ProFeatures.included
+          !_host.relayAllowed
               ? (_host.isUsbPeerConnected
                   ? 'Local services on $_here. Your iPhone connected via USB can use them.'
                   : 'Local services on $_here. Connect your iPhone with a USB cable to use them.')
@@ -483,6 +485,39 @@ class _DesktopHostScreenState extends State<DesktopHostScreen> {
               'this build.',
               textAlign: TextAlign.center,
               style: TextStyle(color: cs.onSurfaceVariant, height: 1.4),
+            ),
+          ],
+        ),
+      );
+    }
+    if (!_host.relayAllowed) {
+      // No Pro on this computer: no relay session is opened, so there is
+      // nothing to scan. USB keeps working.
+      return GlassSettingsCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(Icons.qr_code_2_rounded,
+                size: 64, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
+            const SizedBox(height: 12),
+            Text(
+              'Pairing your phone over the internet needs LM Mini Pro on '
+              'this computer. Sign in with your Pro account, or upgrade. '
+              'Sharing over USB works without it.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: cs.onSurfaceVariant, height: 1.4),
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              key: const ValueKey('hostRelayUpgrade'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const SubscriptionScreen(
+                      highlight: PaywallFeature.remoteAccess),
+                ),
+              ),
+              child: const Text('Upgrade to Pro'),
             ),
           ],
         ),
@@ -916,7 +951,7 @@ class _DesktopHostScreenState extends State<DesktopHostScreen> {
             icon: Icons.phonelink_rounded,
             title: 'Connect with phone',
             subtitle: _host.isEnabled
-                ? (!ProFeatures.included
+                ? (!_host.relayAllowed
                     ? (_host.isUsbPeerConnected
                         ? 'Sharing over USB — iPhone connected'
                         : 'Sharing over USB — connect your iPhone with a cable')
@@ -927,7 +962,7 @@ class _DesktopHostScreenState extends State<DesktopHostScreen> {
             value: _host.isEnabled,
             onChanged: _host.setEnabled,
           ),
-          if (_host.isEnabled && ProFeatures.included)
+          if (_host.isEnabled && _host.relayAllowed)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Row(
@@ -1083,7 +1118,7 @@ class _DesktopHostScreenState extends State<DesktopHostScreen> {
                         children: [
                           _qrPanel(cs, qrJson),
                           // The key only protects relay pairing.
-                          if (ProFeatures.included) ...[
+                          if (_host.relayAllowed) ...[
                             const SizedBox(height: 16),
                             _securityCard(context, cs),
                           ],
@@ -1098,7 +1133,7 @@ class _DesktopHostScreenState extends State<DesktopHostScreen> {
                     ],
                     const SizedBox(height: 16),
                     _qrPanel(cs, qrJson),
-                    if (ProFeatures.included) ...[
+                    if (_host.relayAllowed) ...[
                       const SizedBox(height: 16),
                       _securityCard(context, cs),
                     ],

@@ -363,7 +363,8 @@ class OllamaService {
       'top_k': settings.topK,
       'min_p': settings.minP,
       'repeat_penalty': settings.repeatPenalty,
-      'num_predict': settings.maxTokens,
+      // Zero would mean "generate nothing"; no limit is left to the server.
+      if (settings.maxTokens > 0) 'num_predict': settings.maxTokens,
       'num_ctx': settings.contextWindow,
       if (settings.frequencyPenalty != 0)
         'frequency_penalty': settings.frequencyPenalty,

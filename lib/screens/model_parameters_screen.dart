@@ -244,10 +244,12 @@ class _ModelParametersScreenState extends State<ModelParametersScreen> {
             );
 
             int modelMax = 0;
+            int loadedContext = 0;
             if (modelId != null) {
               for (final m in settingsProvider.availableModels) {
                 if (m.id == modelId) {
                   modelMax = m.maxContextLength;
+                  if (m.isLoaded) loadedContext = m.loadedContextLength ?? 0;
                   break;
                 }
               }
@@ -421,6 +423,7 @@ class _ModelParametersScreenState extends State<ModelParametersScreen> {
                         visibility: visibility,
                         reasoningModelId: modelId ?? '',
                         modelMaxContextLength: modelMax,
+                        loadedContextLength: loadedContext,
                         contextFitLocked: !isPremium,
                         footer: footer,
                         onChanged: (next) {

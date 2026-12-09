@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import 'package:lm_mini_premium/lm_mini_premium.dart';
+import '../agent/agent_browser.dart';
+import '../agent/agent_files.dart';
+import '../agent/agent_task.dart';
 import '../models/memory_category.dart';
 import '../utils/pro_search_result_logger.dart';
 
@@ -16,10 +19,15 @@ class ToolService {
   static List<Map<String, dynamic>> getAvailableTools({
     bool enableWebSearch = true,
     bool enableCodeSandbox = false,
+    bool agentMode = false,
   }) {
     final isPremium = SubscriptionService().isPremium;
 
     return [
+      if (agentMode) agentPlanToolDefinition(),
+      if (agentMode) ...agentFileToolDefinitions(),
+      if (agentMode && AgentBrowser.isSupported)
+        ...agentBrowserToolDefinitions(),
       if (enableWebSearch)
         {
           'type': 'function',
@@ -117,6 +125,21 @@ class ToolService {
 
         case 'get_current_time':
           return _getCurrentTime();
+
+        case kAgentPlanTool:
+          return agentPlanToolResult(arguments);
+
+        case kAgentSpreadsheetTool:
+          return await createAgentSpreadsheet(arguments);
+
+        case kAgentPdfTool:
+          return await createAgentPdf(arguments);
+
+        case kAgentBrowserOpenTool:
+        case kAgentBrowserClickTool:
+        case kAgentBrowserTypeTool:
+        case kAgentBrowserScrollTool:
+          return await AgentBrowser.instance.run(toolName, arguments);
 
         default:
           return 'Error: Unknown tool "$toolName"';

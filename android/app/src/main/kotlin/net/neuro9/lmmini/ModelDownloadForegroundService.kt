@@ -12,7 +12,9 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -74,8 +76,13 @@ class ModelDownloadForegroundService : Service() {
                 putExtra(EXTRA_URL, url)
                 putExtra(EXTRA_PARTIAL_PATH, partialPath)
             }
-            context.startForegroundService(intent)
+            // The compat call: Context.startForegroundService does not exist
+            // before Android 8 (it crashed on Android 7). It throws when the
+            // app is in the background; the caller reports that.
+            ContextCompat.startForegroundService(context, intent)
         }
+
+        fun hasRunningJobs(): Boolean = runningJobs.isNotEmpty()
 
         fun cancel(context: Context, jobId: String) {
             cancelFlags[jobId]?.set(true)
@@ -83,7 +90,14 @@ class ModelDownloadForegroundService : Service() {
                 action = ACTION_CANCEL
                 putExtra(EXTRA_JOB_ID, jobId)
             }
-            context.startService(intent)
+            // The flag above already stops the download thread; the intent
+            // only matters to a running service.
+            if (runningJobs.isEmpty()) return
+            try {
+                context.startService(intent)
+            } catch (e: Exception) {
+                Log.w("LMMiniDownload", "cancel intent refused", e)
+            }
         }
 
         fun ensureChannel(context: Context) {
@@ -113,14 +127,38 @@ class ModelDownloadForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
-                jobId = intent.getStringExtra(EXTRA_JOB_ID) ?: return START_NOT_STICKY
                 displayName = intent.getStringExtra(EXTRA_DISPLAY_NAME) ?: displayName
-                val url = intent.getStringExtra(EXTRA_URL) ?: return START_NOT_STICKY
-                val partialPath =
-                    intent.getStringExtra(EXTRA_PARTIAL_PATH) ?: return START_NOT_STICKY
-
-                ensureChannel(this)
-                promoteToForeground(buildNotification("Starting…", 0))
+                // Android ends the app if this is not done within seconds of
+                // startForegroundService, so it comes before anything else,
+                // even before finding out the request is unusable.
+                val isForeground = try {
+                    ensureChannel(this)
+                    promoteToForeground(buildNotification("Starting…", 0))
+                    true
+                } catch (e: Exception) {
+                    Log.e("LMMiniDownload", "startForeground failed", e)
+                    false
+                }
+                val newJobId = intent.getStringExtra(EXTRA_JOB_ID)
+                val url = intent.getStringExtra(EXTRA_URL)
+                val partialPath = intent.getStringExtra(EXTRA_PARTIAL_PATH)
+                if (!isForeground || newJobId == null || url == null || partialPath == null) {
+                    if (newJobId != null) {
+                        ModelDownloadNotifier.notifyError(
+                            newJobId,
+                            "The download could not start in the background. Open the app and try again.",
+                        )
+                    }
+                    if (runningJobs.isEmpty()) {
+                        try {
+                            stopForeground(STOP_FOREGROUND_REMOVE)
+                        } catch (_: Exception) {
+                        }
+                        stopSelf()
+                    }
+                    return START_NOT_STICKY
+                }
+                jobId = newJobId
                 acquireLocks()
 
                 // Already downloading (app reopened mid-download): keep the
@@ -139,6 +177,20 @@ class ModelDownloadForegroundService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    /// Android 15 gives a dataSync service six hours a day, then calls this
+    /// and ends the app unless the service stops at once. The download
+    /// threads are told to stop; the partial file resumes next time.
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w("LMMiniDownload", "foreground time is up")
+        cancelFlags.values.forEach { it.set(true) }
+        releaseLocks()
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } catch (_: Exception) {
+        }
+        stopSelf()
     }
 
     override fun onDestroy() {
@@ -308,8 +360,16 @@ class ModelDownloadForegroundService : Service() {
             // Another job may still be writing: only the last one stops us.
             if (runningJobs.isEmpty()) {
                 releaseLocks()
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                try {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                } catch (_: Exception) {
+                }
                 stopSelf()
+                // The app's screen may have gone while this ran.
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                    { MainActivity.exitIfUnused() },
+                    1500,
+                )
             }
         }
     }
@@ -342,26 +402,31 @@ class ModelDownloadForegroundService : Service() {
     private class CancelledException : Exception()
 
     private fun updateNotification(statusText: String, progressPct: Int) {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(
-            NOTIFICATION_ID,
-            buildNotification(statusText, progressPct),
-        )
+        try {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(
+                NOTIFICATION_ID,
+                buildNotification(statusText, progressPct),
+            )
+        } catch (e: Exception) {
+            Log.w("LMMiniDownload", "notify failed", e)
+        }
     }
 
     private fun buildNotification(statusText: String, progressPct: Int): Notification {
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val pendingIntent = packageManager.getLaunchIntentForPackage(packageName)?.let {
+            PendingIntent.getActivity(
+                this,
+                0,
+                it,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(displayName)
             .setContentText(statusText)
-            .setSmallIcon(R.mipmap.launcher_icon)
+            .setSmallIcon(R.drawable.ic_stat_lmmini)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)

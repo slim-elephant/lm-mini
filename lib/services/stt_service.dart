@@ -304,7 +304,11 @@ class SttService {
         await Future.delayed(const Duration(milliseconds: 200));
       }
 
-      if (!kIsWeb && (Platform.isIOS || Platform.isMacOS)) {
+      // Android too: the microphone permission can be taken back in the
+      // phone's settings after the recogniser was set up, and listening
+      // without it fails inside the system service.
+      if (!kIsWeb &&
+          (Platform.isIOS || Platform.isMacOS || Platform.isAndroid)) {
         final micOk = await VoiceCapturePermissions.ensureForVoiceInput(
           // System STT needs Speech Recognition TCC on Apple platforms.
           requestSpeechRecognition: true,
@@ -312,6 +316,8 @@ class SttService {
         if (!micOk) {
           debugPrint('🎙️ System STT: microphone permission denied');
           _isListening = false;
+          _errorController.add('Microphone access is off. Allow it for LM '
+              'Mini in the phone\'s settings to use voice input.');
           return false;
         }
         if (Platform.isIOS) {

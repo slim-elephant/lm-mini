@@ -160,5 +160,37 @@ void main() {
     expect(LmsMcpError.userMessage("Remote MCP server 'lmmini-search' failed"),
         LmsMcpError.proSearchUserMessage);
   });
-}
 
+  group('toolFailureUserMessage', () {
+    test('Pro Search refusal says Pro could not be confirmed', () {
+      final msg = LmsMcpError.toolFailureUserMessage(
+        'MCP error -32603: Premium subscription required for Pro Search',
+        toolName: 'web_search',
+      );
+      expect(msg, LmsMcpError.proSearchNotConfirmedMessage);
+      expect(msg.toLowerCase(), isNot(contains('max tokens')));
+    });
+
+    test('Code Sandbox refusal names the sandbox', () {
+      expect(
+        LmsMcpError.toolFailureUserMessage(
+          'MCP error -32603: Premium subscription required for Code Sandbox',
+          toolName: 'run_code',
+        ),
+        LmsMcpError.sandboxNotConfirmedMessage,
+      );
+    });
+
+    test('other failures show the tool and the reason without the prefix', () {
+      expect(
+        LmsMcpError.toolFailureUserMessage('MCP error -32000: timeout',
+            toolName: 'fetch'),
+        'The tool "fetch" failed: timeout',
+      );
+      expect(
+        LmsMcpError.toolFailureUserMessage(null),
+        'A tool failed, so the model had nothing to answer with. Try again.',
+      );
+    });
+  });
+}

@@ -1,6 +1,11 @@
+import 'package:flutter/foundation.dart';
+import 'package:lm_mini_premium/lm_mini_premium.dart';
+
 import '../models/app_settings.dart';
 import '../utils/comfyui_catalog.dart';
 import '../utils/image_gen_unreachable_error.dart';
+import '../utils/reference_image.dart';
+import 'cloud_image_service.dart';
 import 'comfyui_service.dart';
 import 'image_generation_service.dart';
 import 'local_sd_asset_download_service.dart';
@@ -21,15 +26,44 @@ String imageGenBackendLabel(AppSettings settings) {
       return 'ComfyUI';
     case 'onDevice':
       return 'On-device';
+    case 'cloud':
+      return cloudImageProviderFor(settings)?.name ?? 'Cloud';
     default:
       return 'AUTOMATIC1111';
   }
 }
 
+/// The cloud provider chosen to make pictures, when it still exists and can.
+CloudApiProvider? cloudImageProviderFor(AppSettings settings) {
+  final id = settings.imageGenCloudProviderId;
+  if (id.isEmpty) return null;
+  for (final p in CloudApiService().providers) {
+    if (p.id == id && CloudImageService.supports(p.type)) return p;
+  }
+  return null;
+}
+
+/// The image model to ask the chosen cloud provider for.
+String cloudImageModelFor(AppSettings settings, CloudApiProvider provider) {
+  final chosen = settings.imageGenCloudModel.trim();
+  return chosen.isNotEmpty
+      ? chosen
+      : CloudImageService.defaultModel(provider.type);
+}
+
+const Duration _kCloudImageTimeout = Duration(minutes: 5);
+
+const String _kNoCloudImageProvider =
+    'No cloud provider is chosen for images. Pick one under Settings → '
+    'Image Generation.';
+
 /// Fail fast when ComfyUI / A1111 is down instead of waiting on a 10-minute
 /// txt2img / prompt timeout.
 Future<void> ensureImageBackendReachable(AppSettings settings) async {
   if (settings.imageGenProvider == 'onDevice') return;
+  // A cloud request answers quickly when the key or model is wrong, so
+  // there is no separate check that would only add a round trip.
+  if (settings.imageGenProvider == 'cloud') return;
   final label = imageGenBackendLabel(settings);
   final url = settings.effectiveImageGenUrl.trim();
   if (url.isEmpty) {
@@ -61,9 +95,68 @@ Future<GeneratedImage> generateImageForSettings({
   required AppSettings settings,
   required Txt2ImgParams params,
   void Function(GenerationProgress)? onProgress,
+  void Function(String promptId)? onQueued,
+  bool Function()? isCancelled,
+  Duration? timeout,
+  Txt2ImgParams? anchor,
+  String? resumePromptId,
 }) async {
+  // A job queued on ComfyUI earlier only needs collecting.
+  if (resumePromptId != null && settings.imageGenProvider == 'comfyui') {
+    return ComfyUIService().collectImage(
+      settings.effectiveImageGenUrl,
+      resumePromptId,
+      headers: settings.imageGenRelayHeaders,
+      isCancelled: isCancelled,
+      timeout: timeout ?? const Duration(minutes: 10),
+    );
+  }
+  if (anchor != null && settings.imageGenProvider != 'comfyui') {
+    throw const ComfyChainUnsupported();
+  }
+  final anchorReference = anchor?.initImage;
+  if (anchor != null && anchorReference != null) {
+    final small = await compute(downscaleReferenceSync, anchorReference);
+    if (small.length != anchorReference.length) {
+      anchor = anchor.withInitImage(small);
+    }
+  }
+  // A reference picture goes out no larger than a backend needs, whichever
+  // backend it is.
+  final reference = params.initImage;
+  if (reference != null) {
+    final small = await compute(downscaleReferenceSync, reference);
+    if (small.length != reference.length) {
+      params = params.withInitImage(small);
+    }
+  }
+  final second = params.secondImage;
+  if (second != null) {
+    if (settings.imageGenProvider != 'comfyui' &&
+        settings.imageGenProvider != 'cloud') {
+      throw const SecondImageUnsupported();
+    }
+    final small = await compute(downscaleReferenceSync, second);
+    if (small.length != second.length) {
+      params = params.withSecondImage(small);
+    }
+  }
   if (settings.imageGenProvider == 'onDevice') {
     return _generateOnDevice(settings, params, onProgress);
+  }
+  if (settings.imageGenProvider == 'cloud') {
+    final provider = cloudImageProviderFor(settings);
+    if (provider == null) throw StateError(_kNoCloudImageProvider);
+    return CloudImageService.instance.generate(
+      provider: provider,
+      model: cloudImageModelFor(settings, provider),
+      params: params,
+      // One request, one picture: a batch's long allowance (meant for a
+      // server working through a queue) would leave a stuck request hanging.
+      timeout: timeout != null && timeout < _kCloudImageTimeout
+          ? timeout
+          : _kCloudImageTimeout,
+    );
   }
 
   await ensureImageBackendReachable(settings);
@@ -89,6 +182,10 @@ Future<GeneratedImage> generateImageForSettings({
               ),
       workflowFields: settings.comfyUiWorkflowFields,
       saveWorkflowName: settings.comfyUiWorkflowSaveName,
+      onQueued: onQueued,
+      isCancelled: isCancelled,
+      timeout: timeout ?? const Duration(minutes: 10),
+      anchor: anchor,
     );
   }
 
@@ -138,6 +235,7 @@ Future<GeneratedImage> _generateOnDevice(
 /// Refresh model/sampler/scheduler lists for whichever provider is active.
 Future<void> refreshBackendForSettings(AppSettings settings) async {
   if (settings.imageGenProvider == 'onDevice') return;
+  if (settings.imageGenProvider == 'cloud') return;
 
   final url = settings.effectiveImageGenUrl;
   final headers = settings.imageGenRelayHeaders;
@@ -180,6 +278,12 @@ Future<String?> testBackendConnection(AppSettings settings) async {
     }
   }
 
+  if (settings.imageGenProvider == 'cloud') {
+    final provider = cloudImageProviderFor(settings);
+    if (provider == null) return _kNoCloudImageProvider;
+    return CloudImageService.instance.testConnection(provider);
+  }
+
   final url = settings.effectiveImageGenUrl;
   final headers = settings.imageGenRelayHeaders;
   if (settings.imageGenProvider == 'comfyui') {
@@ -194,6 +298,8 @@ Future<void> interruptBackend(AppSettings settings) async {
     await OnDeviceSdEndpoint.instance.cancel();
     return;
   }
+  // A cloud request can't be stopped once sent; the caller drops its answer.
+  if (settings.imageGenProvider == 'cloud') return;
   final url = settings.effectiveImageGenUrl;
   final headers = settings.imageGenRelayHeaders;
   if (url.isEmpty) return;

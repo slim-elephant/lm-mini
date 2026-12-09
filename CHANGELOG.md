@@ -2,6 +2,48 @@
 
 All notable changes to LM Mini will be documented in this file.
 
+## [1.10.16] - 2026-12-09
+
+**Task mode and Android stability**
+
+- Added Task mode: turn on the Task chip next to the message box (tools must be on) and the model plans the job and works through it step by step
+- Task mode can browse the web in a floating window you can watch, resize or take over yourself, for example to sign in. It stays on public sites and never opens addresses on your home network
+- Task mode can hand back a spreadsheet (.xlsx) or a PDF document, shown in the chat as a card you can open or share
+- Voice and speech models left incomplete by an interrupted download are detected and you are asked to download them again, instead of the app closing
+- Voice input no longer waits forever when its speech engine fails to start
+- The first setup screens stay responsive while the Wi-Fi network is searched for LM Studio and image servers, and the theme page scrolls from anywhere
+- Android: fixes a crash when an on-device chat was reopened after the app had been swiped away
+- Android: the News and Stats home screen widgets no longer crash the app
+- Android: fixes a crash starting a model download on Android 7
+- Android: voice input no longer crashes on phones that hide their speech service from apps
+- Android: converting long audio files no longer runs out of memory
+- On-device voice and speech models are not started on 32-bit phones; the phone's own voice is used
+
+## [1.10.15] - 2026-11-30
+
+**Table, DeepSeek and output limit fixes**
+
+- Fixes tables showing as rows of pipes when a model writes the line under the header wrong
+- Fixes DeepSeek failing with "reasoning_content must be passed back" after a web search or other tool call
+- Fixes "Number must be greater than or equal to 1" when Max Output Tokens is 0. Zero now means no limit
+
+## [1.10.14] - 2026-11-28
+
+**Characters in chat: expressions, outfits and scenes**
+
+- Added expressions in chat: a character's face and pose change with the mood of each reply. Import a SillyTavern sprite set (images or a zip), or generate a full set from one picture with your own ComfyUI or AUTOMATIC1111 server (Pro)
+- Added character cards: import a SillyTavern character card (PNG, JSON or CHARX) as a persona, then add expressions right away
+- Added outfits (Pro): dress the same character in new clothes, described in words or copied from a picture of the clothing, with a preview first. The character can change outfits when the story calls for it, automatically or after asking you
+- Added scenes: a picture behind a character's chats, chosen from your photos or generated (Pro)
+- Added: show a vision model its character's own look, so it knows what it is wearing
+- Added sprite size and position settings, and expressions are made in the background with progress, a queue and a stop button
+- Added Reorder personas on the home screen
+- Added Find on network for ComfyUI and AUTOMATIC1111 servers, with clearer messages when an address is wrong or the server can't be reached
+- Added a warning in Model Parameters when Max Output Tokens doesn't fit in the model's context, and a Reload button when LM Studio has the model loaded with a different context
+- Fixes Pro Search and Code Sandbox failures showing as "not enough output tokens". The message now says what went wrong
+- Improved: phone and Mac sync personas faster, sending only the ones that changed
+- Android: LM Mini no longer requires Wi-Fi hardware, so it can be installed on more tablets and devices
+
 ## [1.10.12] - 2026-11-20
 
 **Storage, steadier voice audio, clearer errors**

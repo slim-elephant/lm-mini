@@ -213,6 +213,47 @@ bool _looksLikePromptGraph(Map<String, dynamic> workflow) {
 }
 
 /// True when a `/history/{id}` entry is an interrupted/cancelled run.
+/// Whether ComfyUI's `/queue` answer lists [promptId] as running or
+/// waiting. Each queue item is a list whose second element is the id.
+bool comfyQueueHasPrompt(Map queue, String promptId) {
+  for (final key in const ['queue_running', 'queue_pending']) {
+    final items = queue[key];
+    if (items is! List) continue;
+    for (final item in items) {
+      if (item is List && item.length > 1 && item[1]?.toString() == promptId) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/// The error a finished job reported, or null when it did not fail. A
+/// failed job never gets outputs, so without this a wait runs to its
+/// timeout.
+String? comfyHistoryError(Object? historyEntry) {
+  if (historyEntry is! Map) return null;
+  final status = historyEntry['status'];
+  if (status is! Map || status['status_str']?.toString() != 'error') {
+    return null;
+  }
+  final messages = status['messages'];
+  if (messages is List) {
+    for (final message in messages) {
+      if (message is List &&
+          message.length > 1 &&
+          message.first == 'execution_error' &&
+          message[1] is Map) {
+        final info = message[1] as Map;
+        final node = info['node_type']?.toString() ?? '';
+        final text = info['exception_message']?.toString().trim() ?? '';
+        if (text.isNotEmpty) return node.isEmpty ? text : '$node: $text';
+      }
+    }
+  }
+  return 'ComfyUI reported an error';
+}
+
 bool comfyHistoryWasInterrupted(Object? historyEntry) {
   if (historyEntry is! Map) return false;
   bool interrupted(Object? value) {
@@ -345,6 +386,73 @@ const kComfyUiWidgetInputOrder = <String, List<String>>{
   'LoraLoader': ['lora_name', 'strength_model', 'strength_clip'],
 };
 
+/// Widget orders learned from a server's `/object_info`, for node types the
+/// built-in table doesn't list (custom nodes, newer core nodes).
+final Map<String, List<String>> _learnedComfyWidgetOrders = {};
+
+/// Widget order for [classType]: the built-in table, else what was learned
+/// from the server. Null when the node type is unknown.
+List<String>? comfyWidgetOrderFor(String classType) =>
+    kComfyUiWidgetInputOrder[classType] ??
+    _learnedComfyWidgetOrders[classType];
+
+/// Remembers the widget order of [classType] (see
+/// [comfyWidgetOrderFromObjectInfo]).
+void registerComfyWidgetOrder(String classType, List<String> order) {
+  _learnedComfyWidgetOrders[classType] = List.unmodifiable(order);
+}
+
+const _kComfyWidgetTypes = {'INT', 'FLOAT', 'STRING', 'BOOLEAN', 'COMBO'};
+
+/// The order a node's `widgets_values` are saved in, from that node's
+/// `/object_info` entry: its inputs in declared order, keeping the ones the
+/// canvas shows as widgets (numbers, text, switches and choices). A seed
+/// widget is followed by its "control after generate" slot.
+List<String> comfyWidgetOrderFromObjectInfo(Map nodeInfo) {
+  final input = nodeInfo['input'];
+  if (input is! Map) return const [];
+  final order = <String>[];
+  for (final group in ['required', 'optional']) {
+    final entries = input[group];
+    if (entries is! Map) continue;
+    for (final entry in entries.entries) {
+      final spec = entry.value;
+      if (spec is! List || spec.isEmpty) continue;
+      final type = spec.first;
+      final options = spec.length > 1 && spec[1] is Map ? spec[1] as Map : null;
+      // A plain list is the older way to declare a choice.
+      final isWidget = type is List || _kComfyWidgetTypes.contains(type);
+      if (!isWidget || options?['forceInput'] == true) continue;
+      order.add(entry.key.toString());
+      if (options?['control_after_generate'] == true) {
+        order.add('control_after_generate');
+      }
+    }
+  }
+  return order;
+}
+
+/// Node types in a canvas save whose widget order isn't known yet, so their
+/// saved widget values can't be turned into inputs.
+Set<String> comfyUnknownCanvasNodeTypes(Object? decoded) {
+  if (!looksLikeComfyUiWorkflow(decoded) || decoded is! Map) return const {};
+  final nodes = _flattenComfySubgraphs(decoded)['nodes'];
+  if (nodes is! List) return const {};
+  return {
+    for (final node in nodes)
+      if (node is Map &&
+          node['widgets_values'] is List &&
+          (node['widgets_values'] as List).isNotEmpty)
+        if ((node['type']?.toString() ?? '').isNotEmpty &&
+            !_kUiOnlyComfyNodes.contains(node['type'].toString()) &&
+            comfyWidgetOrderFor(node['type'].toString()) == null)
+          node['type'].toString(),
+  };
+}
+
+/// Test hook: forget everything learned from servers.
+void debugClearLearnedComfyWidgetOrders() => _learnedComfyWidgetOrders.clear();
+
 bool looksLikeComfyUiWorkflow(Object? decoded) {
   if (decoded is! Map) return false;
   return decoded['nodes'] is List && decoded.containsKey('links');
@@ -474,7 +582,7 @@ Map<String, dynamic>? convertComfyUiWorkflowToApi(Object? decoded) {
     }
 
     final widgets = node['widgets_values'];
-    final order = kComfyUiWidgetInputOrder[classType] ?? const <String>[];
+    final order = comfyWidgetOrderFor(classType) ?? const <String>[];
     if (widgets is List && order.isNotEmpty) {
       var widgetIndex = 0;
       for (final key in order) {
@@ -780,7 +888,7 @@ void _applyWidgetOverrides(
   String classType,
   Map<String, Object?> overrides,
 ) {
-  final order = kComfyUiWidgetInputOrder[classType];
+  final order = comfyWidgetOrderFor(classType);
   final widgets = node['widgets_values'];
   if (order == null || widgets is! List) return;
   for (final entry in overrides.entries) {
@@ -1149,7 +1257,9 @@ void applyComfyGenerationControls(
       if (samplerName != null && samplerName.trim().isNotEmpty) {
         final name = samplerName.trim();
         _writeComfyControl(inputs, 'sampler_name', name);
-        _writeComfyControl(inputs, 'sampler', name);
+        // On a custom-sampler node `sampler` is a wire from a sampler
+        // node, not a name; leave wires alone.
+        _writeComfyControl(inputs, 'sampler', name, replaceLinks: false);
       }
       if (schedulerName != null && schedulerName.trim().isNotEmpty) {
         _writeComfyControl(inputs, 'scheduler', schedulerName.trim());

@@ -204,6 +204,9 @@ Map<String, dynamic> openAiMaxTokensFields({
   String? modelId,
   CloudApiType? providerType,
 }) {
+  // Zero or less means no limit: servers reject it as a number (LM Studio
+  // answers "Number must be greater than or equal to 1").
+  if (maxTokens <= 0) return const {};
   if (openAiUsesMaxCompletionTokens(
     modelId: modelId,
     providerType: providerType,

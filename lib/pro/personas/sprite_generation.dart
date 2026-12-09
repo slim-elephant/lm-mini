@@ -8,9 +8,30 @@ import '../../models/system_prompt.dart';
 class ProSpriteGeneration {
   ProSpriteGeneration._();
 
-  static Widget generateButton({
-    required BuildContext context,
-    required SystemPrompt persona,
+  static bool get offered => false;
+
+  static bool get locked => true;
+
+  static void openGenerate(BuildContext context, SystemPrompt persona) {}
+
+  static void openNewOutfit(BuildContext context, SystemPrompt persona) {}
+
+  static void openSceneGenerator(BuildContext context, SystemPrompt persona) {}
+
+  static bool createFromStory(
+    BuildContext context,
+    SystemPrompt persona, {
+    required String name,
+    required String description,
+    required void Function(String outfitId) onReady,
+    bool silent = false,
   }) =>
-      const SizedBox.shrink();
+      false;
+
+  static Future<void> generateSingle(
+    BuildContext context,
+    SystemPrompt persona,
+    String label, {
+    bool editPrompt = false,
+  }) async {}
 }

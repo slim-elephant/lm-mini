@@ -12,7 +12,9 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 
 /// Keeps the app process alive during chat generation (on-device, LM Studio, or
 /// cloud) and shows a silent (IMPORTANCE_LOW) ongoing notification with progress.
@@ -46,7 +48,16 @@ class GenerationForegroundService : Service() {
         const val EXTRA_KIND = "kind"
         const val EXTRA_PROGRESS = "progress"
 
-        fun start(context: Context, modelName: String, chatTitle: String, kind: String = "chat") {
+        private const val TAG = "LMMiniGeneration"
+
+        /// Starts the service. False when Android refuses (for example the
+        /// app is in the background): generation then runs without it.
+        fun start(
+            context: Context,
+            modelName: String,
+            chatTitle: String,
+            kind: String = "chat",
+        ): Boolean {
             val intent = Intent(context, GenerationForegroundService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_MODEL_NAME, modelName)
@@ -57,7 +68,16 @@ class GenerationForegroundService : Service() {
                     if (kind == "image") "Generating image…" else "Starting…",
                 )
             }
-            context.startForegroundService(intent)
+            return try {
+                // The compat call: Context.startForegroundService does not
+                // exist before Android 8 and crashed there.
+                ContextCompat.startForegroundService(context, intent)
+                running = true
+                true
+            } catch (e: Exception) {
+                Log.w(TAG, "start refused", e)
+                false
+            }
         }
 
         fun update(
@@ -78,15 +98,34 @@ class GenerationForegroundService : Service() {
                 putExtra(EXTRA_KIND, kind)
                 putExtra(EXTRA_PROGRESS, progress)
             }
-            context.startService(intent)
+            // Only a running service takes updates. Starting it again here
+            // (after it stopped, or from the background) either throws or
+            // leaves a notification that never goes away.
+            if (!running) return
+            try {
+                context.startService(intent)
+            } catch (e: Exception) {
+                Log.w(TAG, "update refused", e)
+            }
         }
 
         fun stop(context: Context) {
             val intent = Intent(context, GenerationForegroundService::class.java).apply {
                 action = ACTION_STOP
             }
-            context.startService(intent)
+            if (!running) return
+            try {
+                // Delivered after a START still on its way, so the service
+                // always becomes foreground before it is stopped.
+                context.startService(intent)
+            } catch (e: Exception) {
+                Log.w(TAG, "stop refused", e)
+            }
         }
+
+        /// A START has been sent and no STOP has been handled since.
+        @Volatile
+        private var running = false
 
         fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -117,6 +156,8 @@ class GenerationForegroundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var foreground = false
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
@@ -126,11 +167,21 @@ class GenerationForegroundService : Service() {
                 progress = 0.0
                 tokenCount = 0
                 tokensPerSecond = 0.0
-                ensureChannel(this)
-                promoteToForeground(buildNotification(ongoing = true))
+                // Android ends the app if this is not done within seconds of
+                // startForegroundService, so it comes before anything else.
+                if (!becomeForeground()) {
+                    running = false
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 acquireLocks()
             }
             ACTION_UPDATE -> {
+                if (!foreground) {
+                    // Arrived after the stop: nothing to update.
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 modelName = intent.getStringExtra(EXTRA_MODEL_NAME) ?: modelName
                 statusText = intent.getStringExtra(EXTRA_STATUS_TEXT) ?: statusText
                 tokenCount = intent.getIntExtra(EXTRA_TOKEN_COUNT, tokenCount)
@@ -139,21 +190,57 @@ class GenerationForegroundService : Service() {
                 if (intent.hasExtra(EXTRA_PROGRESS)) {
                     progress = intent.getDoubleExtra(EXTRA_PROGRESS, progress)
                 }
-                val manager =
-                    getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                manager.notify(NOTIFICATION_ID, buildNotification(ongoing = true))
+                try {
+                    val manager =
+                        getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    manager.notify(NOTIFICATION_ID, buildNotification(ongoing = true))
+                } catch (e: Exception) {
+                    Log.w(TAG, "notify failed", e)
+                }
             }
-            ACTION_STOP -> {
-                releaseLocks()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+            ACTION_STOP -> shutDown()
+            else -> {
+                // Restarted by the system with nothing to do.
+                if (!foreground) stopSelf()
             }
         }
         return START_NOT_STICKY
     }
 
+    /// Android 15 gives a dataSync service six hours a day, then calls this
+    /// and ends the app unless the service stops at once.
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w(TAG, "foreground time is up")
+        shutDown()
+    }
+
+    private fun shutDown() {
+        running = false
+        foreground = false
+        releaseLocks()
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } catch (_: Exception) {
+        }
+        stopSelf()
+    }
+
+    /// Shows the notification and becomes a foreground service. False when
+    /// Android refuses; the caller then stops the service.
+    private fun becomeForeground(): Boolean = try {
+        ensureChannel(this)
+        promoteToForeground(buildNotification(ongoing = true))
+        foreground = true
+        true
+    } catch (e: Exception) {
+        Log.e(TAG, "startForeground failed", e)
+        false
+    }
+
     override fun onDestroy() {
         // Safety net: never leak the locks if the service dies unexpectedly.
+        running = false
+        foreground = false
         releaseLocks()
         super.onDestroy()
     }
@@ -217,13 +304,16 @@ class GenerationForegroundService : Service() {
     }
 
     private fun buildNotification(ongoing: Boolean): Notification {
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        // No launch intent (possible on some launchers): a notification
+        // without a tap action is still a valid one.
+        val pendingIntent = packageManager.getLaunchIntentForPackage(packageName)?.let {
+            PendingIntent.getActivity(
+                this,
+                0,
+                it,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
 
         val isImage = kind == "image"
         val contentText = buildString {
@@ -243,7 +333,7 @@ class GenerationForegroundService : Service() {
             .setContentTitle(modelName)
             .setContentText(contentText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
-            .setSmallIcon(R.mipmap.launcher_icon)
+            .setSmallIcon(R.drawable.ic_stat_lmmini)
             .setOngoing(ongoing)
             .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)

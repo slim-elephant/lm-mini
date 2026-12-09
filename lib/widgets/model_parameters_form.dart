@@ -11,6 +11,7 @@ import '../utils/chat_reasoning_toggle.dart';
 import '../utils/context_fit.dart';
 import '../utils/layout_utils.dart';
 import '../utils/openai_compatible_params.dart';
+import '../utils/output_token_budget.dart';
 import '../widgets/desktop_settings_controls.dart';
 import '../widgets/pro_badge.dart';
 import '../widgets/think_brain_icon.dart';
@@ -142,6 +143,10 @@ class ModelParametersForm extends StatelessWidget {
   final ModelParametersVisibility visibility;
   final String reasoningModelId;
   final int modelMaxContextLength;
+
+  /// Context LM Studio has the selected model loaded with (0 = not loaded or
+  /// unknown). Shown when it differs from the Context Length setting.
+  final int loadedContextLength;
   final bool contextFitLocked;
   final Widget? footer;
   final String storageId;
@@ -156,6 +161,7 @@ class ModelParametersForm extends StatelessWidget {
     required this.visibility,
     this.reasoningModelId = '',
     this.modelMaxContextLength = 0,
+    this.loadedContextLength = 0,
     this.contextFitLocked = false,
     this.footer,
     this.storageId = 'params',
@@ -245,13 +251,21 @@ class ModelParametersForm extends StatelessWidget {
             padding: EdgeInsets.all(desktop ? 8 : 0),
             child: DesktopSettingsGrid(
               children: [
-                _numberRow(
-                  context,
-                  icon: Icons.short_text_rounded,
-                  title: l10n.maxOutputTokens,
-                  subtitle: l10n.maxOutputTokensSubtitle,
-                  value: s.maxTokens,
-                  onChanged: (n) => onChanged(s.copyWith(maxTokens: n)),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _numberRow(
+                      context,
+                      icon: Icons.short_text_rounded,
+                      title: l10n.maxOutputTokens,
+                      subtitle: l10n.maxOutputTokensSubtitle,
+                      value: s.maxTokens,
+                      onChanged: (n) => onChanged(s.copyWith(maxTokens: n)),
+                    ),
+                    if (_maxTokensContext() > 0)
+                      _maxTokensWarning(context, _maxTokensContext()),
+                  ],
                 ),
                 if (v.showContextWindow) _contextLengthSlider(context),
               ],
@@ -932,12 +946,96 @@ class ModelParametersForm extends StatelessWidget {
               },
             ),
           ),
+          if (_loadedContextNote(context) case final note?)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: note,
+            ),
         ],
       ),
     );
   }
 
   String _formatTokens(int n) => ModelLoadConfigHelper.formatTokenCount(n);
+
+  /// The context Max Output Tokens is too big for, or 0 when it fits.
+  int _maxTokensContext() {
+    final context = OutputTokenBudget.effectiveContext(
+      contextSetting: values.contextWindow,
+      loadedContext: visibility.showLoadingConfig ? loadedContextLength : 0,
+      modelMax: modelMaxContextLength,
+      contextSettingApplies: visibility.showContextWindow,
+    );
+    return OutputTokenBudget.exceeds(values.maxTokens, context) ? context : 0;
+  }
+
+  Widget _maxTokensWarning(BuildContext context, int contextTokens) {
+    final l10n = AppLocalizations.of(context);
+    return _inlineNote(
+      context,
+      icon: Icons.warning_amber_rounded,
+      color: Theme.of(context).colorScheme.error,
+      text: l10n.maxTokensOverContextWarning(_formatTokens(contextTokens)),
+    );
+  }
+
+  /// LM Studio has the model loaded with a different context than the
+  /// setting; offers the same reload dialog as releasing the slider.
+  Widget? _loadedContextNote(BuildContext context) {
+    if (!visibility.showLoadingConfig || loadedContextLength <= 0) return null;
+    if (loadedContextLength == values.contextWindow) return null;
+    final l10n = AppLocalizations.of(context);
+    return _inlineNote(
+      context,
+      icon: Icons.memory_rounded,
+      color: Theme.of(context).colorScheme.tertiary,
+      text: l10n.loadedContextDiffers(_formatTokens(loadedContextLength)),
+      action: onContextLengthCommitted == null
+          ? null
+          : TextButton(
+              onPressed: onContextLengthCommitted,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
+              child: Text(l10n.reloadModelForContextNow),
+            ),
+    );
+  }
+
+  Widget _inlineNote(
+    BuildContext context, {
+    required IconData icon,
+    required Color color,
+    required String text,
+    Widget? action,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 16, color: color),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: color, height: 1.3),
+            ),
+          ),
+          if (action != null) ...[const SizedBox(width: 4), action],
+        ],
+      ),
+    );
+  }
 }
 
 Future<void> showParamPresetDialog({

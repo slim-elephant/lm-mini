@@ -1,3 +1,7 @@
+import 'pro/personas/sprite_generator.dart';
+import 'services/on_device_fllama_endpoint.dart';
+import 'widgets/agent_browser_window.dart';
+import 'widgets/sprite_job_pill.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -344,10 +348,23 @@ class MyApp extends StatelessWidget {
               return AnnotatedRegion<SystemUiOverlayStyle>(
                 value: overlayStyle,
                 child: MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
+                  data: _clearOfWindowButtons(MediaQuery.of(context)).copyWith(
                     textScaler: TextScaler.linear(scaleFactor),
                   ),
-                  child: AppLockGate(child: child!),
+                  child: AppLockGate(
+                    // Background sprite generation shows over every screen,
+                    // above the composer and clear of the home indicator.
+                    child: Stack(
+                      children: [
+                        child!,
+                        // Only the button itself takes touches; the rest
+                        // of this layer lets them through.
+                        const Positioned.fill(child: SpriteJobPillHost()),
+                        // Task mode's browser, while a task has a page open.
+                        const Positioned.fill(child: AgentBrowserHost()),
+                      ],
+                    ),
+                  ),
                 ),
               );
             },
@@ -391,6 +408,8 @@ class _AppInitializerState extends State<AppInitializer>
       if (mounted) {
         _attachHomeSync();
       }
+      // Sprite batches cut short when the app was last closed go on.
+      unawaited(ProSpriteJobs.resume(settingsProvider));
 
       if (mounted) {
         final themeProvider = context.read<ThemeProvider>();
@@ -519,6 +538,9 @@ class _AppInitializerState extends State<AppInitializer>
         );
       }
     } else if (state == AppLifecycleState.detached) {
+      // The engine is going away while the process may live on: stop any
+      // on-device generation now (see cancelAllNow for why).
+      OnDeviceFllamaEndpoint.cancelAllNow();
       if (DesktopPlatform.supportsSidecarRuntime) {
         unawaited(DesktopRuntimeManager.instance.stop());
       }
@@ -794,4 +816,25 @@ class _AppInitializerState extends State<AppInitializer>
       ),
     );
   }
+}
+
+/// On macOS the window's close / minimise / zoom buttons float over the
+/// top-left of the content (the native title bar is transparent). Pages
+/// pushed over the desktop shell would put their back or close button
+/// right under them, so the top is reported as a safe area one title bar
+/// tall: app bars and [SafeArea] then start below the buttons. The shell
+/// itself strips this again and draws its own title bar there.
+const double _kMacWindowButtonsHeight = 28;
+
+MediaQueryData _clearOfWindowButtons(MediaQueryData data) {
+  if (kIsWeb || !Platform.isMacOS) return data;
+  if (data.padding.top >= _kMacWindowButtonsHeight) return data;
+  return data.copyWith(
+    padding: data.padding.copyWith(top: _kMacWindowButtonsHeight),
+    viewPadding: data.viewPadding.copyWith(
+      top: data.viewPadding.top < _kMacWindowButtonsHeight
+          ? _kMacWindowButtonsHeight
+          : data.viewPadding.top,
+    ),
+  );
 }

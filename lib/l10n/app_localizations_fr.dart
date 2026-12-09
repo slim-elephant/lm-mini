@@ -3590,6 +3590,16 @@ class AppLocalizationsFr extends AppLocalizations {
       'Longueur maximale d\'une réponse. Plus haut = réponses plus longues (et plus d\'attente).';
 
   @override
+  String maxTokensOverContextWarning(String context) {
+    return 'C\'est plus que le contexte de $context que ce modèle peut utiliser. Votre message et la réponse doivent tenir ensemble : restez bien en dessous de $context.';
+  }
+
+  @override
+  String loadedContextDiffers(String loaded) {
+    return 'LM Studio a chargé ce modèle avec $loaded. Rechargez-le pour utiliser ce réglage.';
+  }
+
+  @override
   String get contextWindow => 'Fenêtre de contexte';
 
   @override
@@ -7141,6 +7151,450 @@ class AppLocalizationsFr extends AppLocalizations {
   String get personaExpressionsTitle => 'Expressions';
 
   @override
+  String get appearancePersonaSection => 'Persona';
+
+  @override
+  String get outfitStoryAskShort => 'Demander';
+
+  @override
+  String get outfitStoryAutoShort => 'Automatique';
+
+  @override
+  String chatOutfitChanged(String name) {
+    return 'Porte maintenant $name';
+  }
+
+  @override
+  String get chatOutfitChangedDefault => 'Retour à la tenue par défaut';
+
+  @override
+  String get chatOutfitUndo => 'Annuler';
+
+  @override
+  String chatOutfitWants(String persona, String outfit) {
+    return '$persona veut une nouvelle tenue : $outfit';
+  }
+
+  @override
+  String get chatOutfitCreate => 'Créer';
+
+  @override
+  String chatOutfitCreating(String outfit) {
+    return 'Création de $outfit…';
+  }
+
+  @override
+  String chatWardrobeTitle(String name) {
+    return 'Tenues de $name';
+  }
+
+  @override
+  String get appearanceOutfitFromStory => 'Changements de tenue';
+
+  @override
+  String get appearanceOutfitFromStorySubtitle =>
+      'Le personnage se change quand l’histoire le demande';
+
+  @override
+  String get outfitStoryOff => 'Désactivé';
+
+  @override
+  String get outfitStoryAsk => 'Demander avant d’en créer';
+
+  @override
+  String get outfitStoryAuto => 'En créer de nouvelles';
+
+  @override
+  String get appearanceSendLook => 'Montrer au personnage son apparence';
+
+  @override
+  String get appearanceSendLookSubtitle =>
+      'Partage l’image du persona avec le modèle d’IA. Les modèles de vision la reçoivent au début d’une discussion et au changement de tenue';
+
+  @override
+  String get spriteGenerateFullBodyOutfitHelp =>
+      'De la tête aux pieds. Désactivé, le cadrage du jeu par défaut est conservé.';
+
+  @override
+  String get personaOutfitExpressions => 'Expressions à créer';
+
+  @override
+  String get personaOutfitNeutralOnly => 'Tenue seule';
+
+  @override
+  String get personaOutfitSamePoses => 'Mêmes poses que le jeu par défaut';
+
+  @override
+  String get personaOutfitSamePosesHelp =>
+      'Chaque expression par défaut est rhabillée. Désactive pour de nouvelles poses dans cette tenue.';
+
+  @override
+  String get spriteGenerateFullBody => 'Corps entier';
+
+  @override
+  String get spriteGenerateFullBodyHelp =>
+      'De la tête aux pieds. Désactivé, les images sont cadrées comme l’image du personnage.';
+
+  @override
+  String get spriteJobsBusy =>
+      'Une génération est déjà en cours. Attends qu’elle se termine ou arrête-la d’abord.';
+
+  @override
+  String get spriteJobsQueued =>
+      'Ajouté à la file d’attente. Démarre quand la génération en cours est terminée.';
+
+  @override
+  String get spriteRegenerateWordsLabel => 'Expression et pose';
+
+  @override
+  String get spriteRegenerateWordsHelp =>
+      'Modifiez les mots pour obtenir un résultat différent pour cette image uniquement.';
+
+  @override
+  String spriteJobsWaiting(int count) {
+    return '$count autres en attente';
+  }
+
+  @override
+  String get spriteJobsScene => 'Génération de la scène…';
+
+  @override
+  String get spriteJobsSceneDone => 'Scène prête';
+
+  @override
+  String get personaOutfitsTitle => 'Tenues';
+
+  @override
+  String get personaLookTitle => 'Apparence dans la discussion';
+
+  @override
+  String personaExpressionsCountOf(int have, int total) {
+    return '$have sur $total';
+  }
+
+  @override
+  String get personaSceneShort =>
+      'Image derrière les discussions de ce personnage';
+
+  @override
+  String get personaExpressionsAvatarFramingHelp =>
+      'Zoomer le petit avatar sur le visage';
+
+  @override
+  String get personaExpressionsAbout => 'À propos des expressions';
+
+  @override
+  String get spriteGenerateKeepHead => 'Garder la tête au même endroit';
+
+  @override
+  String get spriteGenerateKeepHeadHelp =>
+      'Nécessaire pour qu’un seul cadrage d’avatar convienne à toutes les expressions. Désactive pour des poses et un langage corporel plus libres.';
+
+  @override
+  String get spritePromptFreePose => 'Visage et pose libre (modèles d’édition)';
+
+  @override
+  String get spriteJobsStop => 'Arrêter la génération';
+
+  @override
+  String get imageServerInvalidAddress =>
+      'Cette adresse n’est pas valide. Elle devrait ressembler à http://192.168.1.50:8188';
+
+  @override
+  String get imageServerUnreachable =>
+      'Impossible de joindre un serveur à cette adresse. Vérifie qu’il est lancé et sur le même réseau, ou utilise Rechercher sur le réseau.';
+
+  @override
+  String get imageServerOtherProblem =>
+      'Quelque chose a répondu à cette adresse, mais pas comme ce type de serveur d’images. Vérifie le backend et le port.';
+
+  @override
+  String get imageServerFind => 'Rechercher sur le réseau';
+
+  @override
+  String get imageServerScanning => 'Recherche sur ton réseau…';
+
+  @override
+  String get imageServerNoneFound =>
+      'Aucun ComfyUI ni AUTOMATIC1111 trouvé. Vérifie qu’il est lancé et démarré avec --listen, pour que les autres appareils puissent l’atteindre.';
+
+  @override
+  String get imageServerThisComputer => 'Cet ordinateur';
+
+  @override
+  String get imageServerNeedsLogin => 'Connexion requise';
+
+  @override
+  String get spriteGenerateSmall => 'Images plus petites et plus rapides';
+
+  @override
+  String get spriteGenerateSmallHelp =>
+      'Environ moitié moins de temps par image, un peu moins nettes.';
+
+  @override
+  String get spriteJobsStarted =>
+      'Génération en arrière-plan. Tu peux continuer à utiliser l’app.';
+
+  @override
+  String spriteJobsProgress(int done, int total) {
+    return '$done sur $total expressions';
+  }
+
+  @override
+  String spriteJobsFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count expressions ont échoué',
+      one: '1 expression a échoué',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get spriteGenerateAppearanceNeeded =>
+      'Décris l’apparence du personnage, ou pars d’une image.';
+
+  @override
+  String get spriteGenerateAppearanceOptional =>
+      'Facultatif. L’image montre déjà l’apparence.';
+
+  @override
+  String get spriteGeneratePoses => 'Changer aussi la pose';
+
+  @override
+  String get spriteGeneratePosesHelp =>
+      'Les bras et le corps suivent l’humeur. La tête reste en place.';
+
+  @override
+  String get personaOutfitDefault => 'Par défaut';
+
+  @override
+  String get personaOutfitNew => 'Nouvelle tenue';
+
+  @override
+  String get personaOutfitPicture => 'Utiliser une image du vêtement';
+
+  @override
+  String get personaOutfitPictureHelp =>
+      'La tenue est reprise de cette image. Le texte ci-dessus est facultatif.';
+
+  @override
+  String get personaOutfitPreviewButton => 'Aperçu';
+
+  @override
+  String get personaOutfitPreviewMaking => 'Création d\'un aperçu…';
+
+  @override
+  String get personaOutfitPreviewHelp =>
+      'Satisfait ? Utilisez-la, puis choisissez les expressions.';
+
+  @override
+  String get personaOutfitPreviewChange =>
+      'Ce qu\'il faut changer (facultatif)';
+
+  @override
+  String get personaOutfitPreviewChangeHint =>
+      'p. ex. manches plus longues, mains sur les hanches';
+
+  @override
+  String get personaOutfitPreviewUse => 'Utiliser';
+
+  @override
+  String get personaOutfitPreviewStale =>
+      'Touchez Régénérer pour appliquer ces changements.';
+
+  @override
+  String get personaOutfitName => 'Nom';
+
+  @override
+  String get personaOutfitNameHint => 'Soirée, Armure, Plage…';
+
+  @override
+  String get personaOutfitDescription => 'Vêtements';
+
+  @override
+  String get personaOutfitDescriptionHint =>
+      'une élégante robe de soirée rouge';
+
+  @override
+  String get personaOutfitNeedsPicture =>
+      'Ajoute d’abord une expression neutre ou un avatar, pour avoir un personnage à habiller.';
+
+  @override
+  String get personaOutfitDelete => 'Supprimer la tenue';
+
+  @override
+  String personaOutfitDeleteConfirm(String name) {
+    return 'Supprimer la tenue $name et ses expressions ?';
+  }
+
+  @override
+  String get spritePromptsTitle => 'Prompts d’expressions';
+
+  @override
+  String get spritePromptsSubtitle =>
+      'Instructions utilisées pour générer expressions, poses et tenues';
+
+  @override
+  String get spritePromptsHelp =>
+      'Les mots entre accolades sont remplacés pour chaque image. Un fond blanc est ajouté quand Supprimer l’arrière-plan est activé. Vide une case pour revenir à la valeur par défaut.';
+
+  @override
+  String get spritePromptFace => 'Visage seul (modèles d’édition)';
+
+  @override
+  String get spritePromptPose => 'Visage et pose (modèles d’édition)';
+
+  @override
+  String get spritePromptPortrait => 'Depuis l’avatar (modèles d’édition)';
+
+  @override
+  String get spritePromptOutfit => 'Tenue (modèles d’édition)';
+
+  @override
+  String get spritePromptOutfitPose =>
+      'Tenue avec nouvelle pose (modèles d\'édition)';
+
+  @override
+  String get spritePromptDescription => 'Autres modèles';
+
+  @override
+  String get teaserSpritesTitle => 'Des personnages qui réagissent';
+
+  @override
+  String get teaserSpritesPoint1 =>
+      'Génère un jeu complet d’expressions et de poses à partir d’une image';
+
+  @override
+  String get teaserSpritesPoint2 =>
+      'Habille le même personnage avec de nouvelles tenues';
+
+  @override
+  String get teaserSpritesPoint3 => 'Génère une scène derrière la discussion';
+
+  @override
+  String get teaserSpritesDemoMsg1 => 'J’ai eu le poste !';
+
+  @override
+  String get teaserSpritesDemoMsg2 => 'Ils ont annulé notre voyage.';
+
+  @override
+  String get teaserSpritesChipExpressions => 'Expressions';
+
+  @override
+  String get teaserSpritesChipOutfits => 'Tenues';
+
+  @override
+  String get teaserSpritesChipScenes => 'Scènes';
+
+  @override
+  String get premiumCharacterSprites => 'Sprites de personnage';
+
+  @override
+  String get premiumCharacterSpritesTagline => 'Expressions, tenues et scènes';
+
+  @override
+  String get premiumCharacterSpritesDescription =>
+      'Génère expressions, poses, tenues et scènes pour un personnage à partir d’une image, avec ton propre serveur d’images.';
+
+  @override
+  String get personaSceneTitle => 'Scène';
+
+  @override
+  String get personaSceneSubtitle =>
+      'Image derrière les discussions de ce personnage. Un fond choisi pour une discussion garde la priorité.';
+
+  @override
+  String get personaSceneChoose => 'Choisir une image';
+
+  @override
+  String get personaSceneGenerateTitle => 'Générer la scène';
+
+  @override
+  String get personaScenePrompt => 'Décris le lieu';
+
+  @override
+  String get spriteGenerateFromPicture => 'Partir de l’image du personnage';
+
+  @override
+  String get spriteGenerateFromPictureHelp =>
+      'Garde le même visage et la même tenue d’une expression à l’autre.';
+
+  @override
+  String get spriteGenerateRemoveBackground => 'Supprimer l’arrière-plan';
+
+  @override
+  String get spriteGeneratePictureIgnored =>
+      'Ton serveur d’images n’a pas pu utiliser l’image du personnage ; celles-ci viennent donc de la description seule.';
+
+  @override
+  String get appearanceSpriteAutoGenerate =>
+      'Créer les expressions manquantes en discutant';
+
+  @override
+  String get appearanceSpriteAutoGenerateSubtitle =>
+      'Pro · Après une réponse avec une nouvelle humeur, ton serveur d’images crée cette expression';
+
+  @override
+  String spritePanelCreating(String label) {
+    return 'Création de $label…';
+  }
+
+  @override
+  String get characterCardAddExpressionsTitle => 'Ajouter des expressions ?';
+
+  @override
+  String characterCardAddExpressionsBody(String name) {
+    return 'Le visage de $name peut changer selon l’humeur de chaque réponse. Importe un jeu de sprites ou génères-en un maintenant.';
+  }
+
+  @override
+  String get characterCardAddExpressionsLater => 'Plus tard';
+
+  @override
+  String get appearanceSpriteSize => 'Taille du sprite';
+
+  @override
+  String get appearanceSpritePosition => 'Position du sprite';
+
+  @override
+  String get spriteSizeSmall => 'Petit';
+
+  @override
+  String get spriteSizeMedium => 'Moyen';
+
+  @override
+  String get spriteSizeLarge => 'Grand';
+
+  @override
+  String get spritePositionLeft => 'Gauche';
+
+  @override
+  String get spritePositionCenter => 'Milieu';
+
+  @override
+  String get spritePositionRight => 'Droite';
+
+  @override
+  String get personaExpressionsAvatarFraming =>
+      'Cadrage de l’avatar des messages';
+
+  @override
+  String get personaExpressionsNone => 'Aucune pour l’instant';
+
+  @override
+  String personaExpressionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count expressions',
+      one: '1 expression',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get personaExpressionsSubtitle =>
       'Des images du personnage qui changent selon l’humeur de chaque réponse. Nomme les images d’après l’expression, comme joy.png ou anger.png, ou importe un zip de sprites SillyTavern.';
 
@@ -7610,6 +8064,16 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get newPersonaLabel => 'Nouvelle persona';
+
+  @override
+  String get personaReorderTitle => 'Réorganiser les personas';
+
+  @override
+  String get personaReorderHelp =>
+      'Faites glisser un persona pour changer sa place sur l\'écran d\'accueil.';
+
+  @override
+  String get personaReorderButton => 'Réorganiser';
 
   @override
   String get fabChatLabel => 'Chat';
@@ -8130,4 +8594,100 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get teaserStoragePoint3 =>
       'Choisissez précisément quoi supprimer, le plus gros d’abord';
+
+  @override
+  String get agentMode => 'Tâche';
+
+  @override
+  String get agentModeEnabled =>
+      'Mode tâche activé : le modèle planifie et avance étape par étape';
+
+  @override
+  String get agentModeDisabled => 'Mode tâche désactivé';
+
+  @override
+  String get agentTaskTitle => 'Tâche';
+
+  @override
+  String get agentTasksTitle => 'Tâches de ce chat';
+
+  @override
+  String get agentHint => 'Décrivez une tâche…';
+
+  @override
+  String get agentWorking => 'En cours…';
+
+  @override
+  String get agentFinished => 'Terminée';
+
+  @override
+  String get agentStopped => 'Arrêtée';
+
+  @override
+  String agentBrowserOpening(String site) {
+    return 'Ouverture de $site';
+  }
+
+  @override
+  String agentBrowserSearching(String query) {
+    return 'Recherche de $query';
+  }
+
+  @override
+  String agentBrowserClicking(String label) {
+    return 'Clic sur $label';
+  }
+
+  @override
+  String get agentBrowserClickingPlain => 'Clic';
+
+  @override
+  String agentBrowserTyping(String text) {
+    return 'Saisie de $text';
+  }
+
+  @override
+  String get agentBrowserScrolling => 'Défilement';
+
+  @override
+  String get agentBrowserReading => 'Lecture de la page';
+
+  @override
+  String get agentBrowserTakeOver =>
+      'Vous pouvez utiliser la page vous-même ici, par exemple pour vous connecter.';
+
+  @override
+  String get agentBrowserDone =>
+      'La tâche est terminée. Fermez le navigateur quand vous avez fini.';
+
+  @override
+  String get agentBrowserOpenExternal => 'Ouvrir dans votre navigateur';
+
+  @override
+  String get agentBrowserSmaller => 'Réduire';
+
+  @override
+  String get agentBrowserLarger => 'Agrandir';
+
+  @override
+  String agentBrowsedPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages visitées',
+      one: '1 page visitée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String agentBrowsedActions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count actions',
+      one: '1 action',
+    );
+    return '$_temp0';
+  }
 }

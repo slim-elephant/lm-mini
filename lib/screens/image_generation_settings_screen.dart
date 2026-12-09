@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:lm_mini_premium/lm_mini_premium.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/app_settings.dart';
 import '../providers/settings_provider.dart';
 import '../services/image_generation_service.dart';
+import '../services/cloud_image_service.dart';
 import '../services/comfyui_service.dart';
 import '../services/image_generation_facade.dart';
 import '../services/local_sd_asset_catalog.dart';
@@ -19,6 +21,9 @@ import '../widgets/glass_settings_scaffold.dart';
 import '../widgets/shared_host_update_dialog.dart';
 import 'local_sd_models_screen.dart';
 import 'generated_images_library_screen.dart';
+import 'sprite_prompt_settings_screen.dart';
+import '../services/image_server_discovery_service.dart';
+import '../utils/image_server_url.dart';
 
 class ImageGenerationSettingsScreen extends StatefulWidget {
   final bool embedded;
@@ -75,13 +80,25 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
 
   final _service = ImageGenerationService();
   bool _isTesting = false;
+
+  /// Servers found by "Find on network"; null until the first scan.
+  List<DiscoveredImageServer>? _foundServers;
+  bool _scanning = false;
   String? _connectionStatus; // null = untested, '' = success, otherwise error
+  final _cloudModelController = TextEditingController();
+  String? _cloudModelFor;
+  List<String> _cloudModels = const [];
 
   @override
   void initState() {
     super.initState();
     final s = context.read<SettingsProvider>().settings;
     _serverUrlController.text = s.imageGenServerUrl;
+    // The cloud providers may not be read yet when this screen is the
+    // first one opened.
+    CloudApiService().load().then((_) {
+      if (mounted) setState(() {});
+    });
     _negativePromptController.text = s.imageGenNegativePrompt;
     _stepsController.text = s.imageGenSteps.toString();
     _cfgScaleController.text = s.imageGenCfgScale.toString();
@@ -110,6 +127,7 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
     _widthController.dispose();
     _heightController.dispose();
     _promptStyleController.dispose();
+    _cloudModelController.dispose();
     _seedController.dispose();
     _batchSizeController.dispose();
     _hrScaleController.dispose();
@@ -129,7 +147,7 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
       _connectionStatus = null;
     });
 
-    if (s.imageGenProvider == 'onDevice') {
+    if (_noServer(s)) {
       final err = await testBackendConnection(s);
       if (!mounted) return;
       setState(() {
@@ -151,10 +169,16 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
       return;
     }
 
-    // Normalize: strip trailing slash so endpoint paths concat cleanly.
-    // Many proxies (RunPod, etc.) reject double-slash paths.
-    while (url.endsWith('/')) {
-      url = url.substring(0, url.length - 1);
+    // Repair a mistyped scheme ("http//…") and strip trailing slashes so
+    // endpoint paths concat cleanly. Many proxies (RunPod, etc.) reject
+    // double-slash paths.
+    if (!s.isRemoteActive) url = normalizeImageServerUrl(url);
+    if (!isValidImageServerUrl(url)) {
+      setState(() {
+        _isTesting = false;
+        _connectionStatus = 'No host specified in $url';
+      });
+      return;
     }
     if (!s.isRemoteActive && _serverUrlController.text != url) {
       _serverUrlController.text = url;
@@ -172,15 +196,20 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
         : context.read<SettingsProvider>().settings.copyWith(
               imageGenServerUrl: url,
             );
-    final err = await testBackendConnection(probe);
-    if (!mounted) return;
-
-    if (err == null) {
-      _connectionStatus = '';
-      await _refreshLists();
-    } else {
-      _connectionStatus = err;
+    try {
+      final err = await testBackendConnection(probe);
+      if (!mounted) return;
+      if (err == null) {
+        _connectionStatus = '';
+        await _refreshLists();
+      } else {
+        _connectionStatus = err;
+      }
+    } catch (e) {
+      // Whatever goes wrong, show it and stop the spinner.
+      _connectionStatus = '$e';
     }
+    if (!mounted) return;
 
     setState(() {
       _isTesting = false;
@@ -257,6 +286,7 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
   static String _imageServerName(String provider) => switch (provider) {
         'comfyui' => 'ComfyUI',
         'onDevice' => 'On-device',
+        'cloud' => 'Cloud',
         _ => 'AUTOMATIC1111 / Forge',
       };
 
@@ -456,14 +486,38 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
     );
   }
 
+  /// Plain words for a failed test, shown under the address box. Null when
+  /// there is no failure.
+  String? _connectionProblemText(AppLocalizations l10n) {
+    final status = _connectionStatus;
+    if (status == null || status.isEmpty) return null;
+    switch (classifyImageServerError(status)) {
+      case ImageServerProblem.invalidAddress:
+        return l10n.imageServerInvalidAddress;
+      case ImageServerProblem.unreachable:
+        return l10n.imageServerUnreachable;
+      case ImageServerProblem.other:
+        return l10n.imageServerOtherProblem;
+    }
+  }
+
   Widget _connectionStatusText(
       ColorScheme cs, AppLocalizations l10n, AppSettings s) {
     if (_connectionStatus != null && _connectionStatus!.isNotEmpty) {
+      // The technical detail, small, for anyone who wants it. Through
+      // Connect there is no address box, so this is the only message.
       return Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Text(
-          _connectionStatus!,
-          style: TextStyle(color: cs.error, fontSize: 12),
+          s.isRemoteActive
+              ? '${_connectionProblemText(l10n)}\n${_connectionStatus!}'
+              : _connectionStatus!,
+          maxLines: 4,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: s.isRemoteActive ? cs.error : cs.onSurfaceVariant,
+            fontSize: 11,
+          ),
         ),
       );
     }
@@ -477,6 +531,90 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
       );
     }
     return const SizedBox.shrink();
+  }
+
+  /// Looks for ComfyUI and AUTOMATIC1111 on this machine and the local
+  /// network, listing each one as soon as it answers.
+  Future<void> _findServers() async {
+    if (_scanning) return;
+    setState(() {
+      _scanning = true;
+      _foundServers = const [];
+    });
+    try {
+      final found = await ImageServerDiscoveryService.instance.scan(
+        onFound: (soFar) {
+          if (mounted) setState(() => _foundServers = soFar);
+        },
+      );
+      if (mounted) setState(() => _foundServers = found);
+    } catch (e) {
+      debugPrint('⚠️ image server scan: $e');
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
+  }
+
+  /// Fills in a found server, switches to its kind, and tests it.
+  void _useFoundServer(DiscoveredImageServer server) {
+    _serverUrlController.text = server.url;
+    _save((s) => s.copyWith(
+          imageGenProvider: server.provider,
+          imageGenServerUrl: server.url,
+        ));
+    setState(() => _connectionStatus = null);
+    _testConnection();
+  }
+
+  Widget _foundServersList(AppLocalizations l10n, ColorScheme cs) {
+    final found = _foundServers;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _scanning ? null : _findServers,
+            icon: _scanning
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.wifi_find_rounded, size: 18),
+            label: Text(
+                _scanning ? l10n.imageServerScanning : l10n.imageServerFind),
+          ),
+        ),
+        if (found != null)
+          for (final server in found)
+            ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              leading: Icon(
+                server.provider == 'comfyui'
+                    ? Icons.account_tree_outlined
+                    : Icons.brush_outlined,
+                color: cs.primary,
+              ),
+              title: Text(server.url),
+              subtitle: Text([
+                server.providerLabel,
+                if (server.thisMachine) l10n.imageServerThisComputer,
+                if (server.needsLogin) l10n.imageServerNeedsLogin,
+              ].join(' · ')),
+              onTap: () => _useFoundServer(server),
+            ),
+        if (found != null && found.isEmpty && !_scanning)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+            child: Text(
+              l10n.imageServerNoneFound,
+              style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _serverConnectionCard(
@@ -520,8 +658,17 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
                       hintText: 'http://192.168.1.50:7860',
                       suffixIcon: _connectionStatusIcon(),
                       border: fieldBorder,
+                      // A failed test turns the box red and says why.
+                      errorText: _connectionProblemText(l10n),
+                      errorMaxLines: 3,
                     ),
                     keyboardType: TextInputType.url,
+                    // An edited address hasn't been tested yet.
+                    onChanged: (_) {
+                      if (_connectionStatus != null) {
+                        setState(() => _connectionStatus = null);
+                      }
+                    },
                     onSubmitted: (_) => _testConnection(),
                   ),
                 ),
@@ -530,6 +677,8 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
               ],
             ),
           _connectionStatusText(cs, l10n, s),
+          // Through Connect the address lives on the computer, not here.
+          if (!s.isRemoteActive) _foundServersList(l10n, cs),
         ],
       ),
     );
@@ -561,13 +710,15 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
               border: fieldBorder,
               helperText: s.isRemoteActive
                   ? 'Reached through ${RemoteHostBackends.transportLabel(s)}. Set the address in Connect / Home on your computer.'
-                  : 'AUTOMATIC1111, ComfyUI, or on-device Core ML (iOS)',
+                  : 'AUTOMATIC1111, ComfyUI, a cloud provider, or on-device Core ML (iOS)',
             ),
             value: s.imageGenProvider == 'comfyui'
                 ? 'comfyui'
                 : s.imageGenProvider == 'onDevice'
                     ? 'onDevice'
-                    : 'a1111',
+                    : s.imageGenProvider == 'cloud'
+                        ? 'cloud'
+                        : 'a1111',
             items: [
               const DropdownMenuItem(
                 value: 'a1111',
@@ -582,6 +733,10 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
                   value: 'onDevice',
                   child: Text('On-device (Core ML)'),
                 ),
+              const DropdownMenuItem(
+                value: 'cloud',
+                child: Text('Cloud (OpenAI, Gemini, OpenRouter)'),
+              ),
             ],
             onChanged: (v) {
               if (v == null) return;
@@ -643,6 +798,22 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
                 ),
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        GlassSettingsCard(
+          child: _navRow(
+            context,
+            icon: Icons.theater_comedy_outlined,
+            title: l10n.spritePromptsTitle,
+            subtitle: l10n.spritePromptsSubtitle,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const SpritePromptSettingsScreen(),
+                ),
+              );
+            },
           ),
         ),
         const SizedBox(height: 10),
@@ -735,7 +906,7 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
               ),
               const SizedBox(height: 16),
             ],
-            if (s.imageGenProvider != 'onDevice' && desktop)
+            if (!_noServer(s) && desktop)
               SettingsTwoColumn(
                 left: backendSection,
                 right: Column(
@@ -826,7 +997,9 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
               ),
               const SizedBox(height: 16),
             ],
-            if (s.imageGenProvider != 'onDevice') ...[
+            if (s.imageGenProvider == 'cloud')
+              _cloudSection(s, cs, l10n, fieldBorder),
+            if (!_noServer(s)) ...[
               if (!desktop) ...[
                 _sectionLabel(context, l10n.serverConnection),
                 const SizedBox(height: 10),
@@ -964,6 +1137,165 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
         Icons.chevron_right_rounded,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
+    );
+  }
+
+  // ── Cloud provider ────────────────────────────────────────────────────
+
+  static bool _noServer(AppSettings s) =>
+      s.imageGenProvider == 'onDevice' || s.imageGenProvider == 'cloud';
+
+  List<CloudApiProvider> get _cloudImageProviders => [
+        for (final p in CloudApiService().providers)
+          if (CloudImageService.supports(p.type)) p,
+      ];
+
+  Future<void> _loadCloudModels(AppSettings s) async {
+    final provider = cloudImageProviderFor(s);
+    if (provider == null) {
+      if (mounted) setState(() => _cloudModels = const []);
+      return;
+    }
+    final models = await CloudImageService.instance.listModels(provider);
+    if (!mounted) return;
+    setState(() => _cloudModels = models);
+  }
+
+  void _syncCloudModelField(AppSettings s) {
+    final key = '${s.imageGenCloudProviderId}|${s.imageGenCloudModel}';
+    if (_cloudModelFor == key) return;
+    final providerChanged = _cloudModelFor?.split('|').first !=
+        s.imageGenCloudProviderId;
+    _cloudModelFor = key;
+    if (_cloudModelController.text.trim() != s.imageGenCloudModel) {
+      _cloudModelController.text = s.imageGenCloudModel;
+    }
+    if (providerChanged) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _loadCloudModels(s));
+    }
+  }
+
+  Widget _cloudSection(
+    AppSettings s,
+    ColorScheme cs,
+    AppLocalizations l10n,
+    InputBorder fieldBorder,
+  ) {
+    _syncCloudModelField(s);
+    final providers = _cloudImageProviders;
+    final chosen = cloudImageProviderFor(s);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionLabel(context, 'Cloud provider'),
+        const SizedBox(height: 10),
+        GlassSettingsCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (providers.isEmpty)
+                Text(
+                  'Add OpenAI, Google AI Studio or OpenRouter under '
+                  'Settings → Cloud API Providers first. Their image models '
+                  'are used here with the same key.',
+                  key: const ValueKey('cloudImageNoProviders'),
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                )
+              else ...[
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('cloudImageProvider'),
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: 'Provider',
+                    border: fieldBorder,
+                    helperText:
+                        'Pictures are made with this provider\'s key and '
+                        'are billed by it per image. A persona\'s picture is '
+                        'sent to it when expressions or outfits are made.',
+                    helperMaxLines: 4,
+                  ),
+                  value: chosen?.id,
+                  items: [
+                    for (final p in providers)
+                      DropdownMenuItem(value: p.id, child: Text(p.name)),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    // Another provider names its models differently.
+                    _save((s) => s.copyWith(
+                        imageGenCloudProviderId: v, imageGenCloudModel: ''));
+                    setState(() => _connectionStatus = null);
+                  },
+                ),
+                if (chosen != null) ...[
+                  const SizedBox(height: 14),
+                  TextField(
+                    key: const ValueKey('cloudImageModel'),
+                    controller: _cloudModelController,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: 'Image model',
+                      hintText: CloudImageService.defaultModel(chosen.type),
+                      helperText: 'Leave empty for '
+                          '${CloudImageService.defaultModel(chosen.type)}.',
+                      border: fieldBorder,
+                      suffixIcon: _cloudModels.isEmpty
+                          ? null
+                          : PopupMenuButton<String>(
+                              key: const ValueKey('cloudImageModelList'),
+                              tooltip: 'Image models',
+                              icon: const Icon(Icons.arrow_drop_down),
+                              onSelected: (m) {
+                                _cloudModelController.text = m;
+                                _save((s) =>
+                                    s.copyWith(imageGenCloudModel: m));
+                              },
+                              itemBuilder: (_) => [
+                                for (final m in _cloudModels)
+                                  PopupMenuItem(value: m, child: Text(m)),
+                              ],
+                            ),
+                    ),
+                    onChanged: (v) => _save(
+                        (s) => s.copyWith(imageGenCloudModel: v.trim())),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      FilledButton.tonal(
+                        onPressed: _isTesting ? null : _testConnection,
+                        child: _isTesting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Text(l10n.test),
+                      ),
+                      const SizedBox(width: 12),
+                      if (_connectionStatus == '')
+                        Text('Key accepted',
+                            style: TextStyle(color: cs.primary, fontSize: 12)),
+                      if (_connectionStatus != null &&
+                          _connectionStatus!.isNotEmpty)
+                        Expanded(
+                          child: Text(
+                            _connectionStatus!,
+                            style: TextStyle(color: cs.error, fontSize: 12),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
     );
   }
 
@@ -1395,6 +1727,9 @@ The canvas open in Comfy Desktop is listed as “Last run” after you Run. Plac
       imageGenDenoisingStrength: 0.7,
       imageGenRestoreFaces: false,
       imageGenTiling: false,
+      // These defaults are not the workflow's values, so they must not
+      // override its sampler and CFG.
+      comfyUiControlsLoadedFrom: null,
     ));
     // Reload text fields
     _negativePromptController.text =

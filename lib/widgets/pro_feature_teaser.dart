@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -23,6 +25,7 @@ Widget? proFeatureAnimation(PaywallFeature feature, {double height = 200}) {
     PaywallFeature.cloudBackup => const _CloudBackupAnimation(),
     PaywallFeature.huggingFace => const _HuggingFaceAnimation(),
     PaywallFeature.memory => const _MemoryAnimation(),
+    PaywallFeature.characterSprites => const _CharacterSpritesAnimation(),
     _ => null,
   };
   if (scene == null) return null;
@@ -129,6 +132,12 @@ _TeaserCopy _copyFor(AppLocalizations l10n, PaywallFeature f) {
         l10n.teaserMemoryPoint1,
         l10n.teaserMemoryPoint2,
         l10n.teaserMemoryPoint3,
+      ]);
+    case PaywallFeature.characterSprites:
+      return _TeaserCopy(l10n.teaserSpritesTitle, [
+        l10n.teaserSpritesPoint1,
+        l10n.teaserSpritesPoint2,
+        l10n.teaserSpritesPoint3,
       ]);
     case PaywallFeature.storage:
       return _TeaserCopy(l10n.teaserStorageTitle, [
@@ -2208,4 +2217,472 @@ class _MemoryAnimation extends StatelessWidget {
       },
     );
   }
+}
+
+/// A character reacts to two messages (face and pose), then changes outfit
+/// twice, then the scene behind him changes: the three things Pro can
+/// generate for a character.
+class _CharacterSpritesAnimation extends StatelessWidget {
+  const _CharacterSpritesAnimation();
+
+  static const _accent = Color(0xFFE11D48);
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
+    return _Looping(
+      period: const Duration(milliseconds: 10500),
+      builder: (context, t) {
+        double ease(double a, double b) =>
+            Curves.easeInOut.transform(_seg(t, a, b));
+        final fadeIn = _seg(t, 0.0, 0.05);
+        final fadeOut = 1 - _seg(t, 0.95, 1.0);
+
+        // Beats.
+        final msg1 = _seg(t, 0.07, 0.12);
+        final joy = ease(0.13, 0.18) - ease(0.27, 0.32);
+        final msg2 = _seg(t, 0.29, 0.34);
+        final anger = ease(0.35, 0.40) - ease(0.48, 0.53);
+        final suit = ease(0.55, 0.62);
+        final armor = ease(0.68, 0.75);
+        final scene = ease(0.80, 0.88);
+        // A light sweep crosses the figure with each outfit change.
+        final sweep1 = _seg(t, 0.53, 0.63);
+        final sweep2 = _seg(t, 0.66, 0.76);
+        final sweep = sweep1 > 0 && sweep1 < 1
+            ? sweep1
+            : (sweep2 > 0 && sweep2 < 1 ? sweep2 : -1.0);
+
+        final stage = t < 0.53 ? 0 : (t < 0.78 ? 1 : 2);
+
+        Widget bubble(String text, double p) => Opacity(
+              opacity: p,
+              child: Transform.translate(
+                offset: Offset(0, 8 * (1 - p)),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 170),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: cs.primary,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+
+        // The three things Pro generates, in a row; the one on stage now
+        // shows its name.
+        Widget chip(IconData icon, String text, bool on) => AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: _sceneCard(cs, tint: on ? _accent : null),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon,
+                      size: 14, color: on ? _accent : cs.onSurfaceVariant),
+                  if (on) ...[
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: _accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+
+        return Opacity(
+          opacity: fadeIn * fadeOut,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // The character on his stage.
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    width: 124,
+                    height: 172,
+                    child: CustomPaint(
+                      painter: _CharacterStagePainter(
+                        joy: joy.clamp(0.0, 1.0),
+                        anger: anger.clamp(0.0, 1.0),
+                        suit: suit,
+                        armor: armor,
+                        scene: scene,
+                        sweep: sweep,
+                        breathe: t,
+                        base: cs.surface,
+                        outline: cs.outlineVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SizedBox(
+                    height: 172,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        bubble(l10n.teaserSpritesDemoMsg1, msg1),
+                        const SizedBox(height: 6),
+                        bubble(l10n.teaserSpritesDemoMsg2, msg2),
+                        const Spacer(),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: chip(Icons.theater_comedy_rounded,
+                                  l10n.teaserSpritesChipExpressions, stage == 0),
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: chip(Icons.checkroom_rounded,
+                                  l10n.teaserSpritesChipOutfits, stage == 1),
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: chip(Icons.landscape_rounded,
+                                  l10n.teaserSpritesChipScenes, stage == 2),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Draws a man from the chest up on a 124×172 stage: face (brows, eyes,
+/// mouth), arms that cross when angry or wave when happy, three outfits
+/// that cross-fade (hoodie, suit, knight's armour), and a backdrop that
+/// turns from a plain wall into a night scene.
+class _CharacterStagePainter extends CustomPainter {
+  final double joy;
+  final double anger;
+  final double suit;
+  final double armor;
+  final double scene;
+
+  /// 0..1 while a light sweep crosses the figure, negative when idle.
+  final double sweep;
+
+  /// Loop position, for a slow breathing movement.
+  final double breathe;
+  final Color base;
+  final Color outline;
+
+  const _CharacterStagePainter({
+    required this.joy,
+    required this.anger,
+    required this.suit,
+    required this.armor,
+    required this.scene,
+    required this.sweep,
+    required this.breathe,
+    required this.base,
+    required this.outline,
+  });
+
+  static const _skin = Color(0xFFE0AC84);
+  static const _skinShade = Color(0xFFC98F66);
+  static const _hair = Color(0xFF2B2118);
+  static const _hoodie = Color(0xFF3B82F6);
+  static const _suitColor = Color(0xFF1F2937);
+  static const _steel = Color(0xFF9CA8B8);
+  static const _cape = Color(0xFFB91C1C);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final fill = Paint()..style = PaintingStyle.fill;
+
+    // Backdrop: plain wall, then a night scene with a moon and hills.
+    canvas.drawRect(Offset.zero & size, fill..color = base);
+    if (scene > 0) {
+      final night = Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF1E1B4B), Color(0xFF4338CA), Color(0xFF7C3AED)],
+        ).createShader(Offset.zero & size);
+      canvas.saveLayer(Offset.zero & size,
+          Paint()..color = Colors.white.withValues(alpha: scene));
+      canvas.drawRect(Offset.zero & size, night);
+      canvas.drawCircle(Offset(w * 0.8, h * 0.16), 11,
+          fill..color = const Color(0xFFFDE68A));
+      for (final s in const [
+        Offset(0.15, 0.10), Offset(0.34, 0.20), Offset(0.55, 0.07), //
+        Offset(0.10, 0.32), Offset(0.92, 0.36), Offset(0.62, 0.26),
+      ]) {
+        canvas.drawCircle(Offset(w * s.dx, h * s.dy), 1.2,
+            fill..color = Colors.white.withValues(alpha: 0.9));
+      }
+      final hills = Path()
+        ..moveTo(0, h * 0.62)
+        ..quadraticBezierTo(w * 0.25, h * 0.48, w * 0.5, h * 0.60)
+        ..quadraticBezierTo(w * 0.78, h * 0.72, w, h * 0.52)
+        ..lineTo(w, h)
+        ..lineTo(0, h)
+        ..close();
+      canvas.drawPath(hills, fill..color = const Color(0xFF312E81));
+      canvas.restore();
+    }
+
+    // The figure breathes: a small rise and fall anchored at the bottom.
+    final lift = 1.2 * (0.5 + 0.5 * math.sin(breathe * 2 * math.pi * 3));
+    canvas.save();
+    canvas.translate(0, -lift);
+
+    final hoodieW = (1 - suit).clamp(0.0, 1.0);
+    final suitW = (suit * (1 - armor)).clamp(0.0, 1.0);
+    final armorW = armor.clamp(0.0, 1.0);
+    final sleeve = Color.lerp(
+        Color.lerp(_hoodie, _suitColor, suit)!, _steel, armor)!;
+
+    final torso = Path()
+      ..moveTo(w * 0.06, h)
+      ..lineTo(w * 0.10, h * 0.66)
+      ..quadraticBezierTo(w * 0.14, h * 0.55, w * 0.36, h * 0.52)
+      ..lineTo(w * 0.64, h * 0.52)
+      ..quadraticBezierTo(w * 0.86, h * 0.55, w * 0.90, h * 0.66)
+      ..lineTo(w * 0.94, h)
+      ..close();
+
+    void layer(double weight, void Function() draw) {
+      if (weight <= 0.01) return;
+      canvas.saveLayer(Offset.zero & size,
+          Paint()..color = Colors.white.withValues(alpha: weight));
+      draw();
+      canvas.restore();
+    }
+
+    // Cape goes behind the body.
+    layer(armorW, () {
+      final cape = Path()
+        ..moveTo(w * 0.20, h * 0.56)
+        ..lineTo(w * 0.02, h)
+        ..lineTo(w * 0.98, h)
+        ..lineTo(w * 0.80, h * 0.56)
+        ..close();
+      canvas.drawPath(cape, fill..color = _cape);
+    });
+
+    // Neck.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromLTWH(w * 0.42, h * 0.42, w * 0.16, h * 0.14),
+          const Radius.circular(6)),
+      fill..color = _skinShade,
+    );
+
+    layer(hoodieW, () {
+      canvas.drawPath(torso, fill..color = _hoodie);
+      // Hood collar and drawstrings.
+      final collar = Path()
+        ..moveTo(w * 0.34, h * 0.53)
+        ..quadraticBezierTo(w * 0.5, h * 0.64, w * 0.66, h * 0.53)
+        ..quadraticBezierTo(w * 0.5, h * 0.57, w * 0.34, h * 0.53)
+        ..close();
+      canvas.drawPath(collar, fill..color = const Color(0xFF1D4ED8));
+      final string = Paint()
+        ..color = Colors.white.withValues(alpha: 0.9)
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(Offset(w * 0.45, h * 0.60), Offset(w * 0.44, h * 0.72), string);
+      canvas.drawLine(Offset(w * 0.55, h * 0.60), Offset(w * 0.56, h * 0.72), string);
+    });
+
+    layer(suitW, () {
+      canvas.drawPath(torso, fill..color = _suitColor);
+      final shirt = Path()
+        ..moveTo(w * 0.40, h * 0.52)
+        ..lineTo(w * 0.60, h * 0.52)
+        ..lineTo(w * 0.50, h * 0.80)
+        ..close();
+      canvas.drawPath(shirt, fill..color = Colors.white);
+      final tie = Path()
+        ..moveTo(w * 0.47, h * 0.55)
+        ..lineTo(w * 0.53, h * 0.55)
+        ..lineTo(w * 0.55, h * 0.72)
+        ..lineTo(w * 0.50, h * 0.78)
+        ..lineTo(w * 0.45, h * 0.72)
+        ..close();
+      canvas.drawPath(tie, fill..color = const Color(0xFFDC2626));
+      final lapel = Paint()
+        ..color = const Color(0xFF111827)
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(Offset(w * 0.40, h * 0.52), Offset(w * 0.48, h * 0.82), lapel);
+      canvas.drawLine(Offset(w * 0.60, h * 0.52), Offset(w * 0.52, h * 0.82), lapel);
+    });
+
+    layer(armorW, () {
+      canvas.drawPath(torso, fill..color = _steel);
+      // Chest plate lines and shoulder guards.
+      final line = Paint()
+        ..color = const Color(0xFF64748B)
+        ..strokeWidth = 1.8
+        ..style = PaintingStyle.stroke;
+      canvas.drawLine(Offset(w * 0.5, h * 0.56), Offset(w * 0.5, h), line);
+      canvas.drawArc(
+          Rect.fromLTWH(w * 0.28, h * 0.52, w * 0.44, h * 0.34),
+          0.2, math.pi - 0.4, false, line);
+      for (final x in [0.16, 0.84]) {
+        canvas.drawCircle(Offset(w * x, h * 0.60), w * 0.12,
+            fill..color = const Color(0xFFCBD5E1));
+        canvas.drawCircle(Offset(w * x, h * 0.60), w * 0.12, line);
+      }
+    });
+
+    // Head.
+    final head = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+          center: Offset(w * 0.5, h * 0.27), width: w * 0.36, height: h * 0.31),
+      Radius.circular(w * 0.15),
+    );
+    for (final x in [0.31, 0.69]) {
+      canvas.drawOval(
+        Rect.fromCenter(
+            center: Offset(w * x, h * 0.28), width: w * 0.06, height: h * 0.07),
+        fill..color = _skinShade,
+      );
+    }
+    canvas.drawRRect(head, fill..color = _skin);
+    // Short hair with a swept fringe.
+    final hair = Path()
+      ..moveTo(w * 0.31, h * 0.23)
+      ..quadraticBezierTo(w * 0.30, h * 0.08, w * 0.50, h * 0.085)
+      ..quadraticBezierTo(w * 0.71, h * 0.08, w * 0.69, h * 0.23)
+      ..quadraticBezierTo(w * 0.66, h * 0.165, w * 0.56, h * 0.17)
+      ..quadraticBezierTo(w * 0.44, h * 0.19, w * 0.36, h * 0.165)
+      ..quadraticBezierTo(w * 0.33, h * 0.18, w * 0.31, h * 0.23)
+      ..close();
+    canvas.drawPath(hair, fill..color = _hair);
+
+    // Face. Angry brows drop toward the nose; happy ones lift.
+    final ink = Paint()
+      ..color = _hair
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final browY = h * (0.235 - 0.012 * joy);
+    final tilt = h * (0.022 * anger - 0.006 * joy);
+    canvas.drawLine(Offset(w * 0.385, browY - tilt), Offset(w * 0.46, browY + tilt), ink);
+    canvas.drawLine(Offset(w * 0.615, browY - tilt), Offset(w * 0.54, browY + tilt), ink);
+    final eyeH = h * (0.030 - 0.010 * anger - 0.008 * joy);
+    for (final x in [0.425, 0.575]) {
+      canvas.drawOval(
+        Rect.fromCenter(
+            center: Offset(w * x, h * 0.275), width: w * 0.045, height: eyeH),
+        fill..color = _hair,
+      );
+    }
+    // Mouth: a line that curves up with joy and down with anger; joy opens
+    // it into a grin.
+    final curve = h * (0.004 + 0.034 * joy - 0.026 * anger);
+    final mouthY = h * 0.345;
+    final mouth = Path()
+      ..moveTo(w * 0.43, mouthY)
+      ..quadraticBezierTo(w * 0.5, mouthY + curve, w * 0.57, mouthY);
+    if (joy > 0.3) {
+      final grin = Path.from(mouth)
+        ..quadraticBezierTo(w * 0.5, mouthY + curve * 2.1, w * 0.43, mouthY)
+        ..close();
+      canvas.drawPath(grin,
+          fill..color = Colors.white.withValues(alpha: ((joy - 0.3) / 0.7)));
+    }
+    canvas.drawPath(mouth, ink);
+
+    // Arms: crossed over the chest when angry, one raised in a wave when
+    // happy.
+    void forearm(Offset from, Offset to, double opacity) {
+      if (opacity <= 0.01) return;
+      final arm = Paint()
+        // A shade darker than the body, so arms over the chest read.
+        ..color = Color.lerp(sleeve, Colors.black, 0.22)!
+            .withValues(alpha: opacity)
+        ..strokeWidth = w * 0.13
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(from, to, arm);
+      canvas.drawCircle(
+          to, w * 0.055, fill..color = _skin.withValues(alpha: opacity));
+    }
+
+    forearm(Offset(w * 0.16, h * 0.84), Offset(w * 0.66, h * 0.76), anger);
+    forearm(Offset(w * 0.84, h * 0.84), Offset(w * 0.34, h * 0.78), anger);
+    final wave = math.sin(breathe * 2 * math.pi * 12) * 0.03;
+    forearm(Offset(w * 0.86, h * 0.66),
+        Offset(w * (0.90 + wave), h * 0.40), joy);
+
+    canvas.restore();
+
+    // Light sweep for an outfit change.
+    if (sweep >= 0) {
+      final x = -w * 0.4 + sweep * w * 1.8;
+      final band = Paint()
+        ..shader = LinearGradient(
+          colors: [
+            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: 0.55),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromLTWH(x - w * 0.25, 0, w * 0.5, h));
+      canvas.save();
+      canvas.skew(-0.35, 0);
+      canvas.drawRect(Rect.fromLTWH(x - w * 0.25, 0, w * 0.5, h), band);
+      canvas.restore();
+    }
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Offset.zero & size, const Radius.circular(14)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = outline.withValues(alpha: 0.5),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CharacterStagePainter old) =>
+      old.joy != joy ||
+      old.anger != anger ||
+      old.suit != suit ||
+      old.armor != armor ||
+      old.scene != scene ||
+      old.sweep != sweep ||
+      old.breathe != breathe ||
+      old.base != base;
 }

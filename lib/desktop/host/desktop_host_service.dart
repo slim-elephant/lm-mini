@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:lm_mini_premium/lm_mini_premium.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -165,6 +166,11 @@ class DesktopHostService extends ChangeNotifier {
       _launchAtLoginStatus == 'enabled' ||
       _launchAtLoginStatus == 'requiresApproval';
   bool get isProbing => _probing;
+  /// Whether this computer may open a relay session: the relay is part of
+  /// LM Mini Pro, so an account without it shares over USB and its own
+  /// network only and holds no connection on the relay.
+  bool get relayAllowed => ProFeatures.included && ProFeatures.isPro;
+
   bool get isRelayConnected => _relay.isConnected;
   bool get isRelayConnecting => _relay.isConnecting;
   bool get usbEnabled => _usbEnabled;
@@ -328,6 +334,8 @@ class DesktopHostService extends ChangeNotifier {
     _relayListenerAttached = true;
     _relay.addListener(_onRelayChanged);
     _lan.addListener(_onLanChanged);
+    _relayWasAllowed = relayAllowed;
+    SubscriptionService().addListener(_onSubscriptionChanged);
   }
 
   /// Direct Wi‑Fi started / stopped / the Mac's address changed: the QR,
@@ -355,12 +363,33 @@ class DesktopHostService extends ChangeNotifier {
         : 'Waiting for an iPhone over USB';
   }
 
+  bool _relayWasAllowed = false;
+
+  /// Pro bought, restored or ended while sharing: open or close the relay
+  /// session to match.
+  void _onSubscriptionChanged() {
+    final allowed = relayAllowed;
+    if (allowed == _relayWasAllowed) return;
+    _relayWasAllowed = allowed;
+    if (!_enabled) {
+      notifyListeners();
+      return;
+    }
+    if (allowed && _sessionId != null && _authToken != null) {
+      _statusMessage = 'Connecting to relay…';
+      notifyListeners();
+      unawaited(_connectRelay());
+    } else {
+      unawaited(_relay.disconnect().then((_) => _onRelayChanged()));
+    }
+  }
+
   void _onRelayChanged() {
     if (!_enabled) {
       unawaited(_refreshTray());
       return;
     }
-    if (!ProFeatures.included) {
+    if (!relayAllowed) {
       _statusMessage = _usbOnlyStatus();
     } else if (_relay.isConnected) {
       _statusMessage = _usb.hasConnectedPeer
@@ -376,7 +405,7 @@ class DesktopHostService extends ChangeNotifier {
   }
 
   void _onUsbChanged() {
-    if (_enabled && !ProFeatures.included) _statusMessage = _usbOnlyStatus();
+    if (_enabled && !relayAllowed) _statusMessage = _usbOnlyStatus();
     notifyListeners();
     unawaited(_refreshTray());
   }
@@ -393,7 +422,7 @@ class DesktopHostService extends ChangeNotifier {
       _enabled = true;
       await _saveBool('sharing_enabled', true);
       _statusMessage =
-          ProFeatures.included ? 'Connecting to relay…' : _usbOnlyStatus();
+          relayAllowed ? 'Connecting to relay…' : _usbOnlyStatus();
       notifyListeners();
       await DesktopTrayService.instance.setKeepAlive(true);
       await _applySleepAssertion();
@@ -403,7 +432,7 @@ class DesktopHostService extends ChangeNotifier {
       await _connectRelay();
       await _startLan();
       if (_usbEnabled) await _usb.start();
-      if (!ProFeatures.included) {
+      if (!relayAllowed) {
         _statusMessage = _usbOnlyStatus();
         notifyListeners();
       }
@@ -512,7 +541,7 @@ class DesktopHostService extends ChangeNotifier {
     } else if (!value) {
       await _usb.stop();
     }
-    if (_enabled && !ProFeatures.included) _statusMessage = _usbOnlyStatus();
+    if (_enabled && !relayAllowed) _statusMessage = _usbOnlyStatus();
     notifyListeners();
     await _refreshTray();
   }
@@ -664,6 +693,11 @@ class DesktopHostService extends ChangeNotifier {
 
   Future<void> _connectRelay() async {
     _syncBackendFlags();
+    if (!relayAllowed) {
+      await _relay.disconnect();
+      _onRelayChanged();
+      return;
+    }
     await _relay.connect(
       sessionId: _sessionId!,
       authToken: _authToken!,
@@ -677,6 +711,7 @@ class DesktopHostService extends ChangeNotifier {
   Future<void> reconnectRelay({bool force = true}) async {
     if (!DesktopPlatform.supportsHostMode || !_enabled) return;
     if (_sessionId == null || _authToken == null) return;
+    if (!relayAllowed) return;
     if (force || !_relay.isConnected) {
       _statusMessage = 'Connecting to relay…';
       notifyListeners();
@@ -869,7 +904,7 @@ class DesktopHostService extends ChangeNotifier {
         tooltip = 'LM Mini Home — iPhone via USB';
       } else if (relayOn) {
         tooltip = 'LM Mini Home — Sharing with phone';
-      } else if (!ProFeatures.included) {
+      } else if (!relayAllowed) {
         tooltip = 'LM Mini Home — Waiting for USB';
       } else {
         tooltip = 'LM Mini Home — Connecting…';
@@ -967,12 +1002,35 @@ class DesktopHostService extends ChangeNotifier {
     // Seed a "checking" snapshot so the UI reflects work immediately.
     _services = _buildServiceList(probe: null);
     notifyListeners();
-    if (_enabled && !_relay.isConnected && !_relay.isConnecting) {
+    if (_enabled &&
+        relayAllowed &&
+        !_relay.isConnected &&
+        !_relay.isConnecting) {
       unawaited(_relay.reconnectNow(force: true));
     }
 
     final probe = <String, DesktopServiceState>{};
+    try {
+      await _runProbes(probe);
+    } catch (e) {
+      // A failed check must not leave "Checking…" up for good (every later
+      // probe was only queued behind this one).
+      debugPrint('🖥️ DesktopHost: service probe failed $e');
+    }
 
+    _lastProbe = probe;
+    _services = _buildServiceList(probe: probe);
+    _probing = false;
+    _syncBackendFlags();
+    notifyListeners();
+
+    if (_reprobeQueued) {
+      _reprobeQueued = false;
+      unawaited(probeServices());
+    }
+  }
+
+  Future<void> _runProbes(Map<String, DesktopServiceState> probe) async {
     Future<void> check(String key, String host, int port) async {
       probe[key] = await _isPortOpen(host, port)
           ? DesktopServiceState.online
@@ -1023,17 +1081,6 @@ class DesktopHostService extends ChangeNotifier {
     }
 
     await Future.wait(checks);
-
-    _lastProbe = probe;
-    _services = _buildServiceList(probe: probe);
-    _probing = false;
-    _syncBackendFlags();
-    notifyListeners();
-
-    if (_reprobeQueued) {
-      _reprobeQueued = false;
-      unawaited(probeServices());
-    }
   }
 
   List<DesktopServiceStatus> _buildServiceList({

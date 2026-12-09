@@ -1,3 +1,4 @@
+import '../utils/image_server_url.dart';
 import 'package:flutter/material.dart';
 import 'param_preset.dart';
 import 'system_prompt.dart';
@@ -312,6 +313,9 @@ class AppSettings {
   final int searchResultsCount; // Number of search results to return (2-10)
   final bool
       unlimitedToolCalls; // Remove tool call iteration limit for Integrated/Ephemeral MCPs (not Pro Search)
+
+  /// Task mode: the model plans and works on a goal over many tool calls.
+  final bool agentMode;
   final int?
       autoUnloadTtlMinutes; // Auto-unload model after idle time (null = LM Studio default)
   final bool
@@ -577,6 +581,52 @@ class AppSettings {
   /// Whether the chat sprite panel is collapsed.
   final bool spritePanelCollapsed;
 
+  /// Size of the chat sprite panel: `'small'`, `'medium'` or `'large'`.
+  final String spritePanelSize;
+
+  /// Side of the chat the sprite panel sits on: `'left'`, `'center'` or
+  /// `'right'`.
+  final String spritePanelPosition;
+
+  /// Create a missing expression sprite with the image backend after a
+  /// reply that uses it (Pro). Off by default: it uses the image server
+  /// without being asked each time.
+  final bool spriteAutoGenerate;
+
+  /// Generated expressions may change the body pose as well as the face.
+  final bool spritePoseChanges;
+
+  /// With pose changes on: keep the head the same size and in the same
+  /// place, so one message-avatar framing fits every sprite. Off allows
+  /// freer body language at the cost of that.
+  final bool spriteKeepHead;
+
+  /// New sprites show the whole body. Off (the default) frames them like
+  /// the persona's own picture.
+  final bool spriteFullBody;
+
+  /// Whether the story may change a character's outfit: `'off'`, `'ask'`
+  /// (existing outfits change on their own; a new one is offered first) or
+  /// `'auto'` (new ones are created without asking).
+  final String outfitFromStory;
+
+  /// Show a vision model its character's current look: a picture sent once
+  /// at the start of a chat and again when the outfit changes.
+  final bool sendLookToVision;
+
+  /// With [imageGenProvider] `'cloud'`: the id of the cloud provider (set up
+  /// under Cloud APIs) that makes pictures, and the image model to ask for.
+  final String imageGenCloudProviderId;
+  final String imageGenCloudModel;
+
+  /// Generate sprites smaller (about half the pixels) so each one takes
+  /// roughly half the time.
+  final bool spriteSmallImages;
+
+  /// The user's own sprite prompt templates, by `SpritePromptKind` name.
+  /// A missing key uses the built-in default.
+  final Map<String, String> spritePromptOverrides;
+
   /// Expressions the model may tag replies with in this chat. Set by
   /// ChatProvider.getEffectiveSettings when the chat's persona has sprites;
   /// never saved.
@@ -690,6 +740,7 @@ class AppSettings {
     this.pinnedModels = const [],
     this.searchResultsCount = 5,
     this.unlimitedToolCalls = false,
+    this.agentMode = false,
     this.autoUnloadTtlMinutes,
     this.useV1Api = true, // Default to v1 API for new features
     this.showFoldersView = false,
@@ -797,6 +848,18 @@ class AppSettings {
     this.aboutUser,
     this.expressionSpriteMode = 'both',
     this.spritePanelCollapsed = false,
+    this.spritePanelSize = 'medium',
+    this.spritePanelPosition = 'right',
+    this.spriteAutoGenerate = false,
+    this.spritePoseChanges = true,
+    this.spriteKeepHead = true,
+    this.spriteFullBody = false,
+    this.outfitFromStory = 'ask',
+    this.sendLookToVision = true,
+    this.imageGenCloudProviderId = '',
+    this.imageGenCloudModel = '',
+    this.spriteSmallImages = false,
+    this.spritePromptOverrides = const {},
     this.expressionLabels,
     this.hasCompletedAudioSetup = false,
     this.hasAcceptedArenaDataShare = false,
@@ -876,6 +939,9 @@ class AppSettings {
       final id = selectedLocalSdCheckpointId;
       return id != null && id.isNotEmpty;
     }
+    if (imageGenProvider == 'cloud') {
+      return imageGenCloudProviderId.isNotEmpty;
+    }
     return imageGenServerUrl.trim().isNotEmpty ||
         (isRemoteActive &&
             remoteServerUrl != null &&
@@ -896,7 +962,8 @@ class AppSettings {
       // carry that provider's URL there.
       url = remoteServerUrl!;
     } else {
-      url = imageGenServerUrl;
+      // Repairs an address saved with a mistyped scheme ("http//host").
+      url = normalizeImageServerUrl(imageGenServerUrl);
     }
     while (url.endsWith('/')) {
       url = url.substring(0, url.length - 1);
@@ -1101,6 +1168,7 @@ class AppSettings {
     List<String>? pinnedModels,
     int? searchResultsCount,
     bool? unlimitedToolCalls,
+    bool? agentMode,
     Object? autoUnloadTtlMinutes = _unset,
     bool? useV1Api,
     bool? showFoldersView,
@@ -1204,6 +1272,18 @@ class AppSettings {
     Object? aboutUser = _unset,
     String? expressionSpriteMode,
     bool? spritePanelCollapsed,
+    String? spritePanelSize,
+    String? spritePanelPosition,
+    bool? spriteAutoGenerate,
+    bool? spritePoseChanges,
+    bool? spriteKeepHead,
+    bool? spriteFullBody,
+    String? outfitFromStory,
+    bool? sendLookToVision,
+    String? imageGenCloudProviderId,
+    String? imageGenCloudModel,
+    bool? spriteSmallImages,
+    Map<String, String>? spritePromptOverrides,
     Object? expressionLabels = _unset,
     bool? hasCompletedAudioSetup,
     bool? hasAcceptedArenaDataShare,
@@ -1309,6 +1389,7 @@ class AppSettings {
       pinnedModels: pinnedModels ?? _readStringList(() => this.pinnedModels),
       searchResultsCount: searchResultsCount ?? this.searchResultsCount,
       unlimitedToolCalls: unlimitedToolCalls ?? this.unlimitedToolCalls,
+      agentMode: agentMode ?? this.agentMode,
       autoUnloadTtlMinutes: identical(autoUnloadTtlMinutes, _unset)
           ? this.autoUnloadTtlMinutes
           : autoUnloadTtlMinutes as int?,
@@ -1484,6 +1565,20 @@ class AppSettings {
           identical(aboutUser, _unset) ? this.aboutUser : aboutUser as String?,
       expressionSpriteMode: expressionSpriteMode ?? this.expressionSpriteMode,
       spritePanelCollapsed: spritePanelCollapsed ?? this.spritePanelCollapsed,
+      spritePanelSize: spritePanelSize ?? this.spritePanelSize,
+      spritePanelPosition: spritePanelPosition ?? this.spritePanelPosition,
+      spriteAutoGenerate: spriteAutoGenerate ?? this.spriteAutoGenerate,
+      spritePoseChanges: spritePoseChanges ?? this.spritePoseChanges,
+      spriteKeepHead: spriteKeepHead ?? this.spriteKeepHead,
+      spriteFullBody: spriteFullBody ?? this.spriteFullBody,
+      outfitFromStory: outfitFromStory ?? this.outfitFromStory,
+      sendLookToVision: sendLookToVision ?? this.sendLookToVision,
+      imageGenCloudProviderId:
+          imageGenCloudProviderId ?? this.imageGenCloudProviderId,
+      imageGenCloudModel: imageGenCloudModel ?? this.imageGenCloudModel,
+      spriteSmallImages: spriteSmallImages ?? this.spriteSmallImages,
+      spritePromptOverrides:
+          spritePromptOverrides ?? this.spritePromptOverrides,
       expressionLabels: identical(expressionLabels, _unset)
           ? this.expressionLabels
           : expressionLabels as List<String>?,
@@ -1564,6 +1659,7 @@ class AppSettings {
       'pinnedModels': _readStringList(() => pinnedModels),
       'searchResultsCount': searchResultsCount,
       'unlimitedToolCalls': unlimitedToolCalls,
+      'agentMode': agentMode,
       'autoUnloadTtlMinutes': autoUnloadTtlMinutes,
       'useV1Api': useV1Api,
       'showFoldersView': showFoldersView,
@@ -1665,6 +1761,18 @@ class AppSettings {
       'aboutUser': aboutUser,
       'expressionSpriteMode': expressionSpriteMode,
       'spritePanelCollapsed': spritePanelCollapsed,
+      'spritePanelSize': spritePanelSize,
+      'spritePanelPosition': spritePanelPosition,
+      'spriteAutoGenerate': spriteAutoGenerate,
+      'spritePoseChanges': spritePoseChanges,
+      'spriteKeepHead': spriteKeepHead,
+      'spriteFullBody': spriteFullBody,
+      'outfitFromStory': outfitFromStory,
+      'sendLookToVision': sendLookToVision,
+      'imageGenCloudProviderId': imageGenCloudProviderId,
+      'imageGenCloudModel': imageGenCloudModel,
+      'spriteSmallImages': spriteSmallImages,
+      'spritePromptOverrides': spritePromptOverrides,
       'hasCompletedAudioSetup': hasCompletedAudioSetup,
       'hasAcceptedArenaDataShare': hasAcceptedArenaDataShare,
       'arenaShareAnonymousResults': arenaShareAnonymousResults,
@@ -1754,6 +1862,7 @@ class AppSettings {
               const [],
       searchResultsCount: json['searchResultsCount'] ?? 5,
       unlimitedToolCalls: json['unlimitedToolCalls'] ?? false,
+      agentMode: json['agentMode'] ?? false,
       autoUnloadTtlMinutes: json['autoUnloadTtlMinutes'],
       useV1Api: json['useV1Api'] ?? true,
       showFoldersView: json['showFoldersView'] ?? false,
@@ -1888,6 +1997,28 @@ class AppSettings {
           ? json['expressionSpriteMode'] as String
           : 'both',
       spritePanelCollapsed: json['spritePanelCollapsed'] as bool? ?? false,
+      spritePanelSize: const ['small', 'medium', 'large']
+              .contains(json['spritePanelSize'])
+          ? json['spritePanelSize'] as String
+          : 'medium',
+      spritePanelPosition: const ['left', 'center', 'right']
+              .contains(json['spritePanelPosition'])
+          ? json['spritePanelPosition'] as String
+          : 'right',
+      spriteAutoGenerate: json['spriteAutoGenerate'] as bool? ?? false,
+      spritePoseChanges: json['spritePoseChanges'] as bool? ?? true,
+      spriteKeepHead: json['spriteKeepHead'] as bool? ?? true,
+      spriteFullBody: json['spriteFullBody'] as bool? ?? false,
+      outfitFromStory: const ['off', 'ask', 'auto']
+              .contains(json['outfitFromStory'])
+          ? json['outfitFromStory'] as String
+          : 'ask',
+      sendLookToVision: json['sendLookToVision'] as bool? ?? true,
+      imageGenCloudProviderId:
+          json['imageGenCloudProviderId'] as String? ?? '',
+      imageGenCloudModel: json['imageGenCloudModel'] as String? ?? '',
+      spriteSmallImages: json['spriteSmallImages'] as bool? ?? false,
+      spritePromptOverrides: _parseStringMap(json['spritePromptOverrides']),
       hasCompletedAudioSetup: json['hasCompletedAudioSetup'] ?? false,
       hasAcceptedArenaDataShare: json['hasAcceptedArenaDataShare'] ?? false,
       arenaShareAnonymousResults: json['arenaShareAnonymousResults'] ?? true,

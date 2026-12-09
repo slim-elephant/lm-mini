@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -53,6 +54,14 @@ class HomeSyncService {
 
   /// Manifest entries last confirmed in sync with the Mac (`id → entry`).
   static const _sentKey = 'home_sync_sent_manifest';
+
+  /// Phone: the personas the Mac reported holding in its last answer
+  /// (`id → entry`). Absent = the Mac did not say (older Mac): send all.
+  static const _hostPersonasKey = 'home_sync_host_personas';
+
+  /// `GET /lm-mini/sync?view=catalog`: chats without messages and no
+  /// persona payloads — enough for the opt-in dialog and the persona picker.
+  static const catalogView = 'catalog';
 
   /// Poll while the app is open; doubles after each failure (Mac asleep,
   /// offline) up to [_maxPollInterval], back to normal after a success.
@@ -179,8 +188,11 @@ class HomeSyncService {
   Future<({int status, Map<String, dynamic> body})> handleHostHttp({
     required String method,
     String? body,
+    String? view,
   }) {
-    final run = _hostQueue.then((_) => _handleHostHttp(method: method, body: body));
+    final run = _hostQueue.then(
+      (_) => _handleHostHttp(method: method, body: body, view: view),
+    );
     _hostQueue = run.then((_) {}, onError: (_) {});
     return run;
   }
@@ -188,10 +200,11 @@ class HomeSyncService {
   Future<({int status, Map<String, dynamic> body})> _handleHostHttp({
     required String method,
     String? body,
+    String? view,
   }) async {
     try {
       if (method == 'GET' || method == 'HEAD') {
-        final local = await _loadLocalSnapshot();
+        final local = await _loadLocalSnapshot(light: view == catalogView);
         return (status: 200, body: local.toJson());
       }
       if (method != 'POST' && method != 'PUT') {
@@ -225,6 +238,20 @@ class HomeSyncService {
           if (known[item.conversation.id] != now[item.conversation.id])
             item,
       ]);
+      // Personas (with their pictures) only when the phone's copy differs
+      // from what is stored here now.
+      final knownPersonas = incoming.knownPersonas;
+      if (knownPersonas != null) {
+        final here = await _personaManifest(merged.syncPersonaIds.toSet());
+        reply = reply.withPersonas(
+          [
+            for (final persona in merged.personas)
+              if (knownPersonas[persona.prompt.id] != here[persona.prompt.id])
+                persona,
+          ],
+          knownPersonas: here,
+        );
+      }
       if (incoming.fileSync) {
         reply = await _hostFiles(reply, incoming, known, received);
       }
@@ -428,6 +455,21 @@ class HomeSyncService {
     };
   }
 
+  /// `id → HomeSyncManifest.personaEntry` for the personas in [ids] stored
+  /// on this device (the Default persona is never synced).
+  Future<Map<String, String>> _personaManifest(Set<String> ids) async {
+    if (ids.isEmpty) return const {};
+    final out = <String, String>{};
+    for (final prompt
+        in _settings?.call().savedSystemPrompts ?? const <SystemPrompt>[]) {
+      if (!ids.contains(prompt.id)) continue;
+      if (BuiltinPersonaService.isDefaultId(prompt.id)) continue;
+      out[prompt.id] =
+          HomeSyncManifest.personaEntry(prompt, await _memoriesFor(prompt.id));
+    }
+    return out;
+  }
+
   /// Large sync bodies are decoded off the UI isolate.
   static Future<dynamic> _decodeJson(String body) =>
       body.length > 200000 ? compute(jsonDecode, body) : Future.value(jsonDecode(body));
@@ -442,10 +484,16 @@ class HomeSyncService {
 
   /// [onlyConversationIds]: pack just these chats (the rest are unchanged);
   /// null packs every chat. Untouched drafts are never packed.
+  /// [onlyPersonaIds]: of the checked personas, pack just these (the other
+  /// device already has the rest); null packs every checked persona.
+  /// [light]: chat rows without messages and no persona payloads.
   Future<HomeSyncSnapshot> _loadLocalSnapshot({
     Set<String>? extraPackIds,
     Set<String>? onlyConversationIds,
+    Set<String>? onlyPersonaIds,
     Map<String, String>? known,
+    Map<String, String>? knownPersonas,
+    bool light = false,
   }) async {
     final convos = await _db.getAllConversations();
     final fps = await _db.messageFingerprints();
@@ -461,7 +509,9 @@ class HomeSyncService {
       }
       packed.add(HomeSyncConversation(
         conversation: convo,
-        messages: await _db.getMessagesForConversation(convo.id),
+        messages: light
+            ? const []
+            : await _db.getMessagesForConversation(convo.id),
       ));
     }
     final settings = _settings?.call();
@@ -470,7 +520,8 @@ class HomeSyncService {
       ...?settings?.homeSyncPersonaIds,
       ...?extraPackIds,
     };
-    final pack = enabled || (extraPackIds != null && extraPackIds.isNotEmpty);
+    final pack = !light &&
+        (enabled || (extraPackIds != null && extraPackIds.isNotEmpty));
     final catalog = <HomeSyncPersonaInfo>[];
     final packedPersonas = <HomeSyncPersona>[];
     for (final prompt
@@ -485,7 +536,9 @@ class HomeSyncService {
         hasAvatar: prompt.avatarPath != null && prompt.avatarPath!.isNotEmpty,
         color: prompt.color,
       ));
-      if (pack && ids.contains(prompt.id)) {
+      if (pack &&
+          ids.contains(prompt.id) &&
+          (onlyPersonaIds == null || onlyPersonaIds.contains(prompt.id))) {
         packedPersonas.add(await _packPersona(prompt, memories));
       }
     }
@@ -507,6 +560,7 @@ class HomeSyncService {
       personasEnabled: enabled,
       personasUpdatedAt: settings?.homeSyncPersonasUpdatedAt,
       known: known,
+      knownPersonas: knownPersonas,
     );
   }
 

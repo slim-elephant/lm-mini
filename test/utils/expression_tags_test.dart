@@ -21,11 +21,29 @@ void main() {
       expect(r.cleanContent, 'Hello there!');
     });
 
-    test('first valid tag wins and every copy is removed', () {
+    test('the last valid tag is the reply\'s expression', () {
       final r = extractExpressionTag(
           '[expression: Happy] Hi [EXPRESSION: anger] again');
+      expect(r.expression, 'anger');
+      expect(r.expressions, ['joy', 'anger']);
+      expect(r.cleanContent, 'Hi again');
+    });
+
+    test('a tag opening a later paragraph leaves no blank line', () {
+      final r = extractExpressionTag(
+          '[EXPRESSION: joy]\nWelcome back!\n\n[EXPRESSION: surprise]\n'
+          'Wait, what happened to your arm?');
+      expect(r.expressions, ['joy', 'surprise']);
+      expect(r.expression, 'surprise');
+      expect(r.cleanContent,
+          'Welcome back!\n\nWait, what happened to your arm?');
+    });
+
+    test('repeats and unknown labels do not count as a change', () {
+      final r = extractExpressionTag(
+          '[EXPRESSION: joy] a [EXPRESSION: joy] b [EXPRESSION: wobbly] c');
+      expect(r.expressions, ['joy']);
       expect(r.expression, 'joy');
-      expect(r.cleanContent, 'Hi  again');
     });
 
     test('unknown label is removed but ignored', () {
@@ -85,5 +103,62 @@ void main() {
         'n.png');
     expect(spriteForExpression(sprites, null), 'a.png');
     expect(spriteForExpression(null, 'joy'), isNull);
+  });
+
+  group('latestExpressionTag', () {
+    test('follows the newest complete tag while a reply streams', () {
+      expect(latestExpressionTag('[EXPRESSION: jo'), isNull);
+      expect(latestExpressionTag('[EXPRESSION: joy] Hi'), 'joy');
+      expect(
+          latestExpressionTag('[EXPRESSION: joy] Hi\n\n[EXPRESSION: fear] Oh'),
+          'fear');
+      // A tag still being typed doesn't replace the last complete one.
+      expect(latestExpressionTag('[EXPRESSION: joy] Hi\n\n[EXPRESSION: fe'),
+          'joy');
+      expect(latestExpressionTag('No tags [here]'), isNull);
+    });
+  });
+
+  group('inferExpressionFromText', () {
+    const all = kCoreExpressionLabels;
+
+    test('reads an obvious mood from wording or emoji', () {
+      expect(inferExpressionFromText('*She smiles and laughs.* Hello!', all),
+          'joy');
+      expect(inferExpressionFromText('Tears run down her face. *sobs*', all),
+          'sadness');
+      expect(inferExpressionFromText('How dare you! *glares*', all), 'anger');
+      expect(inferExpressionFromText('Oh no 😱', all), 'fear');
+    });
+
+    test('stays quiet on plain text and whole-word only', () {
+      expect(inferExpressionFromText('The capital of France is Paris.', all),
+          isNull);
+      // "disadvantage" contains "sad" but is not a mood.
+      expect(inferExpressionFromText('That is a disadvantage.', all), isNull);
+      expect(inferExpressionFromText('', all), isNull);
+    });
+
+    test('only offers expressions the persona may use', () {
+      expect(inferExpressionFromText('*smiles*', const ['neutral', 'anger']),
+          isNull);
+      expect(inferExpressionFromText('*smiles*', const []), isNull);
+    });
+  });
+
+  group('expressionLabelsForPersona', () {
+    test('without growing, only the sprites it has plus neutral', () {
+      expect(expressionLabelsForPersona({'joy': 'a.png'}), ['joy', 'neutral']);
+      expect(expressionLabelsForPersona(null), isEmpty);
+    });
+
+    test('growing offers the core set before the sprites exist', () {
+      final labels = expressionLabelsForPersona(null, growing: true);
+      expect(labels.toSet(), kCoreExpressionLabels.toSet());
+      final more =
+          expressionLabelsForPersona({'pride': 'p.png'}, growing: true);
+      expect(more, contains('pride'));
+      expect(more, containsAll(kCoreExpressionLabels));
+    });
   });
 }

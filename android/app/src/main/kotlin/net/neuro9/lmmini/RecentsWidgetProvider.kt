@@ -23,6 +23,17 @@ class RecentsWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
+        WidgetHelpers.safely("Recents") {
+            update(context, appWidgetManager, appWidgetIds, widgetData)
+        }
+    }
+
+    private fun update(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+        widgetData: SharedPreferences,
+    ) {
         val conversations = WidgetHelpers.jsonArray(widgetData, "recent_conversations_json")
         val count = conversations.length().coerceAtMost(rows.size)
 

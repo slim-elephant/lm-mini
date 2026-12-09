@@ -629,7 +629,7 @@ class ShortcutsHandler {
               {'role': 'user', 'content': userPrompt},
             ],
             'temperature': snap.temperature,
-            'max_tokens': snap.maxTokens,
+            if (snap.maxTokens > 0) 'max_tokens': snap.maxTokens,
             'stream': false,
           }),
         )

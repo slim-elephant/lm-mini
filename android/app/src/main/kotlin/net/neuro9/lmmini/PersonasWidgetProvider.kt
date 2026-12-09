@@ -26,6 +26,17 @@ class PersonasWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
+        WidgetHelpers.safely("Personas") {
+            update(context, appWidgetManager, appWidgetIds, widgetData)
+        }
+    }
+
+    private fun update(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+        widgetData: SharedPreferences,
+    ) {
         val personas = WidgetHelpers.jsonArray(widgetData, "personas_json")
         val count = personas.length().coerceAtMost(slots.size)
 

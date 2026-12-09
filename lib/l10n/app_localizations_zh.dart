@@ -3411,6 +3411,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get maxOutputTokensSubtitle => '单条回复最长能有多长。越高，回答越长（等待也越久）。';
 
   @override
+  String maxTokensOverContextWarning(String context) {
+    return '超过了此模型可用的 $context 上下文。你的消息和回复需要一起放进上下文，请设置得明显低于 $context。';
+  }
+
+  @override
+  String loadedContextDiffers(String loaded) {
+    return 'LM Studio 当前以 $loaded 上下文加载了此模型。重新加载后此设置才会生效。';
+  }
+
+  @override
   String get contextWindow => '上下文窗口';
 
   @override
@@ -6740,6 +6750,415 @@ class AppLocalizationsZh extends AppLocalizations {
   String get personaExpressionsTitle => '表情';
 
   @override
+  String get appearancePersonaSection => '角色';
+
+  @override
+  String get outfitStoryAskShort => '先询问';
+
+  @override
+  String get outfitStoryAutoShort => '自动';
+
+  @override
+  String chatOutfitChanged(String name) {
+    return '已换上$name';
+  }
+
+  @override
+  String get chatOutfitChangedDefault => '已换回默认服装';
+
+  @override
+  String get chatOutfitUndo => '撤销';
+
+  @override
+  String chatOutfitWants(String persona, String outfit) {
+    return '$persona想要一套新服装：$outfit';
+  }
+
+  @override
+  String get chatOutfitCreate => '创建';
+
+  @override
+  String chatOutfitCreating(String outfit) {
+    return '正在创建$outfit…';
+  }
+
+  @override
+  String chatWardrobeTitle(String name) {
+    return '$name的服装';
+  }
+
+  @override
+  String get appearanceOutfitFromStory => '更换服装';
+
+  @override
+  String get appearanceOutfitFromStorySubtitle => '剧情需要时，角色会自己换衣服';
+
+  @override
+  String get outfitStoryOff => '关闭';
+
+  @override
+  String get outfitStoryAsk => '创建新服装前询问';
+
+  @override
+  String get outfitStoryAuto => '自动创建新服装';
+
+  @override
+  String get appearanceSendLook => '让角色看到自己的样子';
+
+  @override
+  String get appearanceSendLookSubtitle =>
+      '会将角色图片分享给 AI 模型。支持视觉的模型会在聊天开始和更换服装时收到它';
+
+  @override
+  String get spriteGenerateFullBodyOutfitHelp => '从头到脚。关闭时保持默认套装的取景。';
+
+  @override
+  String get personaOutfitExpressions => '要生成的表情';
+
+  @override
+  String get personaOutfitNeutralOnly => '仅服装';
+
+  @override
+  String get personaOutfitSamePoses => '与默认套装相同的姿势';
+
+  @override
+  String get personaOutfitSamePosesHelp => '为每个默认表情换装。关闭后将为这套服装生成新姿势。';
+
+  @override
+  String get spriteGenerateFullBody => '全身';
+
+  @override
+  String get spriteGenerateFullBodyHelp => '从头到脚。关闭时，新图片的取景与角色自己的图片一致。';
+
+  @override
+  String get spriteJobsBusy => '已有内容正在生成。请等待完成，或先停止。';
+
+  @override
+  String get spriteJobsQueued => '已加入队列。当前生成完成后开始。';
+
+  @override
+  String get spriteRegenerateWordsLabel => '表情和姿势';
+
+  @override
+  String get spriteRegenerateWordsHelp => '修改文字，仅让这张图片得到不同的结果。';
+
+  @override
+  String spriteJobsWaiting(int count) {
+    return '还有 $count 个在等待';
+  }
+
+  @override
+  String get spriteJobsScene => '正在生成场景…';
+
+  @override
+  String get spriteJobsSceneDone => '场景已就绪';
+
+  @override
+  String get personaOutfitsTitle => '服装';
+
+  @override
+  String get personaLookTitle => '聊天中的外观';
+
+  @override
+  String personaExpressionsCountOf(int have, int total) {
+    return '$have/$total';
+  }
+
+  @override
+  String get personaSceneShort => '显示在该角色聊天背后的图片';
+
+  @override
+  String get personaExpressionsAvatarFramingHelp => '把聊天小头像放大到面部';
+
+  @override
+  String get personaExpressionsAbout => '关于表情';
+
+  @override
+  String get spriteGenerateKeepHead => '保持头部位置不变';
+
+  @override
+  String get spriteGenerateKeepHeadHelp => '这样一个消息头像取景才能适用于所有表情。关闭后姿势和肢体语言更自由。';
+
+  @override
+  String get spritePromptFreePose => '面部和自由姿势（编辑模型）';
+
+  @override
+  String get spriteJobsStop => '停止生成';
+
+  @override
+  String get imageServerInvalidAddress => '这个地址无效。应类似 http://192.168.1.50:8188';
+
+  @override
+  String get imageServerUnreachable =>
+      '无法连接到该地址的服务器。请确认它正在运行且在同一网络中，或使用“在网络中查找”。';
+
+  @override
+  String get imageServerOtherProblem => '该地址有响应，但不是这种图像服务器。请检查后端类型和端口。';
+
+  @override
+  String get imageServerFind => '在网络中查找';
+
+  @override
+  String get imageServerScanning => '正在你的网络中查找…';
+
+  @override
+  String get imageServerNoneFound =>
+      '未找到 ComfyUI 或 AUTOMATIC1111。请确认它正在运行，并以 --listen 启动，这样其他设备才能访问。';
+
+  @override
+  String get imageServerThisComputer => '这台电脑';
+
+  @override
+  String get imageServerNeedsLogin => '需要登录';
+
+  @override
+  String get spriteGenerateSmall => '更小、更快的图片';
+
+  @override
+  String get spriteGenerateSmallHelp => '每张图片用时约减半，清晰度略低。';
+
+  @override
+  String get spriteJobsStarted => '正在后台生成，你可以继续使用应用。';
+
+  @override
+  String spriteJobsProgress(int done, int total) {
+    return '$done/$total 个表情';
+  }
+
+  @override
+  String spriteJobsFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个表情生成失败',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get spriteGenerateAppearanceNeeded => '请描述角色外观，或从一张图片开始。';
+
+  @override
+  String get spriteGenerateAppearanceOptional => '可选。图片已经展示了外观。';
+
+  @override
+  String get spriteGeneratePoses => '同时改变姿势';
+
+  @override
+  String get spriteGeneratePosesHelp => '手臂和身体随情绪变化，头部位置不变。';
+
+  @override
+  String get personaOutfitDefault => '默认';
+
+  @override
+  String get personaOutfitNew => '新服装';
+
+  @override
+  String get personaOutfitPicture => '使用服装图片';
+
+  @override
+  String get personaOutfitPictureHelp => '服装将取自这张图片。上方的文字可不填。';
+
+  @override
+  String get personaOutfitPreviewButton => '预览';
+
+  @override
+  String get personaOutfitPreviewMaking => '正在生成预览图…';
+
+  @override
+  String get personaOutfitPreviewHelp => '满意吗？使用这张图片，然后选择要生成的表情。';
+
+  @override
+  String get personaOutfitPreviewChange => '要修改什么（可选）';
+
+  @override
+  String get personaOutfitPreviewChangeHint => '例如：袖子长一点，双手叉腰';
+
+  @override
+  String get personaOutfitPreviewUse => '使用这张';
+
+  @override
+  String get personaOutfitPreviewStale => '点按“重新生成”以应用这些修改。';
+
+  @override
+  String get personaOutfitName => '名称';
+
+  @override
+  String get personaOutfitNameHint => '晚宴、盔甲、海滩…';
+
+  @override
+  String get personaOutfitDescription => '服装';
+
+  @override
+  String get personaOutfitDescriptionHint => '一件优雅的红色晚礼服';
+
+  @override
+  String get personaOutfitNeedsPicture => '请先添加中性表情或头像，这样才有可换装的角色。';
+
+  @override
+  String get personaOutfitDelete => '删除服装';
+
+  @override
+  String personaOutfitDeleteConfirm(String name) {
+    return '删除服装 $name 及其表情？';
+  }
+
+  @override
+  String get spritePromptsTitle => '表情提示词';
+
+  @override
+  String get spritePromptsSubtitle => '用于生成表情、姿势和服装的指令';
+
+  @override
+  String get spritePromptsHelp =>
+      '花括号中的词会在每张图片中被替换。开启“移除背景”时会加上白色背景。清空输入框即可恢复默认。';
+
+  @override
+  String get spritePromptFace => '仅面部（编辑模型）';
+
+  @override
+  String get spritePromptPose => '面部和姿势（编辑模型）';
+
+  @override
+  String get spritePromptPortrait => '从头像生成（编辑模型）';
+
+  @override
+  String get spritePromptOutfit => '服装（编辑模型）';
+
+  @override
+  String get spritePromptOutfitPose => '带新姿势的服装（编辑模型）';
+
+  @override
+  String get spritePromptDescription => '其他模型';
+
+  @override
+  String get teaserSpritesTitle => '会做出反应的角色';
+
+  @override
+  String get teaserSpritesPoint1 => '用一张图片生成整套表情和姿势';
+
+  @override
+  String get teaserSpritesPoint2 => '为同一角色换上新服装';
+
+  @override
+  String get teaserSpritesPoint3 => '在聊天背后生成场景';
+
+  @override
+  String get teaserSpritesDemoMsg1 => '我拿到工作了！';
+
+  @override
+  String get teaserSpritesDemoMsg2 => '他们取消了我们的旅行。';
+
+  @override
+  String get teaserSpritesChipExpressions => '表情';
+
+  @override
+  String get teaserSpritesChipOutfits => '服装';
+
+  @override
+  String get teaserSpritesChipScenes => '场景';
+
+  @override
+  String get premiumCharacterSprites => '角色立绘';
+
+  @override
+  String get premiumCharacterSpritesTagline => '表情、服装和场景';
+
+  @override
+  String get premiumCharacterSpritesDescription =>
+      '使用你自己的图像服务器，从一张图片为角色生成表情、姿势、服装和场景。';
+
+  @override
+  String get personaSceneTitle => '场景';
+
+  @override
+  String get personaSceneSubtitle => '显示在该角色聊天背后的图片。为单个聊天设置的壁纸优先。';
+
+  @override
+  String get personaSceneChoose => '选择图片';
+
+  @override
+  String get personaSceneGenerateTitle => '生成场景';
+
+  @override
+  String get personaScenePrompt => '描述地点';
+
+  @override
+  String get spriteGenerateFromPicture => '从角色图片开始';
+
+  @override
+  String get spriteGenerateFromPictureHelp => '让各个表情保持同一张脸和同一套服装。';
+
+  @override
+  String get spriteGenerateRemoveBackground => '移除背景';
+
+  @override
+  String get spriteGeneratePictureIgnored => '你的图像服务器无法使用角色图片，因此这些仅根据描述生成。';
+
+  @override
+  String get appearanceSpriteAutoGenerate => '聊天时创建缺少的表情';
+
+  @override
+  String get appearanceSpriteAutoGenerateSubtitle =>
+      'Pro · 回复出现新情绪后，由你的图像服务器生成该表情';
+
+  @override
+  String spritePanelCreating(String label) {
+    return '正在创建 $label…';
+  }
+
+  @override
+  String get characterCardAddExpressionsTitle => '添加表情？';
+
+  @override
+  String characterCardAddExpressionsBody(String name) {
+    return '$name 的表情可以随每条回复的情绪变化。现在导入一套立绘或生成一套。';
+  }
+
+  @override
+  String get characterCardAddExpressionsLater => '以后再说';
+
+  @override
+  String get appearanceSpriteSize => '立绘大小';
+
+  @override
+  String get appearanceSpritePosition => '立绘位置';
+
+  @override
+  String get spriteSizeSmall => '小';
+
+  @override
+  String get spriteSizeMedium => '中';
+
+  @override
+  String get spriteSizeLarge => '大';
+
+  @override
+  String get spritePositionLeft => '左侧';
+
+  @override
+  String get spritePositionCenter => '中间';
+
+  @override
+  String get spritePositionRight => '右侧';
+
+  @override
+  String get personaExpressionsAvatarFraming => '消息头像取景';
+
+  @override
+  String get personaExpressionsNone => '暂无';
+
+  @override
+  String personaExpressionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个表情',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get personaExpressionsSubtitle =>
       '随每条回复情绪变化的角色立绘。按表情命名图片（如 joy.png、anger.png），或导入 SillyTavern 立绘压缩包。';
 
@@ -7166,6 +7585,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get newPersonaLabel => '新角色';
+
+  @override
+  String get personaReorderTitle => '调整角色顺序';
+
+  @override
+  String get personaReorderHelp => '拖动角色以更改其在主屏幕上的位置。';
+
+  @override
+  String get personaReorderButton => '排序';
 
   @override
   String get fabChatLabel => '聊天';
@@ -7641,4 +8069,95 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get teaserStoragePoint3 => '精确选择要删除的内容，最大的排在最前';
+
+  @override
+  String get agentMode => '任务';
+
+  @override
+  String get agentModeEnabled => '任务模式已开启：模型会制定计划并逐步完成';
+
+  @override
+  String get agentModeDisabled => '任务模式已关闭';
+
+  @override
+  String get agentTaskTitle => '任务';
+
+  @override
+  String get agentTasksTitle => '此对话中的任务';
+
+  @override
+  String get agentHint => '描述一个任务…';
+
+  @override
+  String get agentWorking => '进行中…';
+
+  @override
+  String get agentFinished => '已完成';
+
+  @override
+  String get agentStopped => '已停止';
+
+  @override
+  String agentBrowserOpening(String site) {
+    return '正在打开 $site';
+  }
+
+  @override
+  String agentBrowserSearching(String query) {
+    return '正在搜索 $query';
+  }
+
+  @override
+  String agentBrowserClicking(String label) {
+    return '正在点击 $label';
+  }
+
+  @override
+  String get agentBrowserClickingPlain => '正在点击';
+
+  @override
+  String agentBrowserTyping(String text) {
+    return '正在输入 $text';
+  }
+
+  @override
+  String get agentBrowserScrolling => '正在滚动';
+
+  @override
+  String get agentBrowserReading => '正在阅读页面';
+
+  @override
+  String get agentBrowserTakeOver => '你可以在这里自己操作页面，例如登录。';
+
+  @override
+  String get agentBrowserDone => '任务已完成。用完后请关闭浏览器。';
+
+  @override
+  String get agentBrowserOpenExternal => '在浏览器中打开';
+
+  @override
+  String get agentBrowserSmaller => '缩小';
+
+  @override
+  String get agentBrowserLarger => '放大';
+
+  @override
+  String agentBrowsedPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已浏览 $count 个页面',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String agentBrowsedActions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个操作',
+    );
+    return '$_temp0';
+  }
 }

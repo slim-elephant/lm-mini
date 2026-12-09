@@ -15,11 +15,24 @@ class NewsWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
-        val isPremium = widgetData.getBoolean("is_premium", false)
-        val hasPrompt = !widgetData.getString("news_prompt", null).isNullOrBlank()
-        val title = widgetData.getString("news_title", null).orEmpty()
-        val body = widgetData.getString("news_content", null).orEmpty()
-        val generatedAt = widgetData.getInt("news_generated_at", 0).toLong()
+        WidgetHelpers.safely("News") {
+            update(context, appWidgetManager, appWidgetIds, widgetData)
+        }
+    }
+
+    private fun update(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+        widgetData: SharedPreferences,
+    ) {
+        val isPremium = WidgetHelpers.bool(widgetData, "is_premium")
+        val hasPrompt = !WidgetHelpers.string(widgetData, "news_prompt").isNullOrBlank()
+        val title = WidgetHelpers.string(widgetData, "news_title").orEmpty()
+        val body = WidgetHelpers.string(widgetData, "news_content").orEmpty()
+        // Milliseconds since 1970: too big for an Int, so it is saved as a
+        // Long. Reading it with getInt crashed the app.
+        val generatedAt = WidgetHelpers.long(widgetData, "news_generated_at")
 
         appWidgetIds.forEach { widgetId ->
             val views = RemoteViews(context.packageName, R.layout.widget_news_layout)

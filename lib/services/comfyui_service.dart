@@ -9,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../utils/comfyui_prompt_error.dart';
 import '../utils/comfyui_catalog.dart';
+import '../utils/comfyui_init_image.dart';
+import '../utils/sprite_prompts.dart';
 import 'image_generation_service.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1003,6 +1005,46 @@ class ComfyUIService {
 
   // ── Generate ───────────────────────────────────────────────────────
 
+  /// Waits for a job queued earlier (by this app, possibly before it was
+  /// closed) and returns its picture. Throws [ImageGenerationCancelled]
+  /// when the server no longer knows the job.
+  Future<GeneratedImage> collectImage(
+    String serverUrl,
+    String promptId, {
+    Map<String, String>? headers,
+    bool Function()? isCancelled,
+    Duration timeout = const Duration(minutes: 10),
+  }) async {
+    final outputs = await _waitForOutputs(
+      serverUrl,
+      promptId,
+      headers: headers,
+      timeout: timeout,
+      isCancelled: isCancelled,
+    );
+    for (final out in outputs) {
+      final uri = Uri.parse('$serverUrl/view').replace(queryParameters: {
+        'filename': out.filename,
+        if (out.subfolder.isNotEmpty) 'subfolder': out.subfolder,
+        'type': out.type,
+      });
+      final res = await _client
+          .get(uri, headers: headers)
+          .timeout(const Duration(minutes: 2));
+      if (res.statusCode == 200) {
+        return GeneratedImage(
+          bytes: Uint8List.fromList(res.bodyBytes),
+          info: jsonEncode({'provider': 'comfyui', 'prompt_id': promptId}),
+          seed: -1,
+          // Unknown after a restart; the job was queued with one if the
+          // workflow could take it.
+          usedInitImage: true,
+        );
+      }
+    }
+    throw Exception('ComfyUI returned no images for prompt $promptId');
+  }
+
   Future<GeneratedImage> generateImage(
     String serverUrl,
     Txt2ImgParams params, {
@@ -1015,6 +1057,10 @@ class ComfyUIService {
     bool followFormSampler = false,
     List<Map<String, dynamic>> workflowFields = const [],
     String? saveWorkflowName,
+    void Function(String promptId)? onQueued,
+    bool Function()? isCancelled,
+    Duration timeout = const Duration(minutes: 10),
+    Txt2ImgParams? anchor,
   }) async {
     _cancelRequested = false;
     _isGenerating = true;
@@ -1170,25 +1216,119 @@ class ComfyUIService {
         }
       }
 
-      // Build workflow by substituting params into a template
-      final workflow = _buildWorkflow(
-        template: workflowTemplate,
-        params: params,
-        actualSeed: actualSeed,
-        checkpoint: ckpt,
-        samplerName: resolvedSamplerName,
-        schedulerName: resolvedSchedulerName,
-        sourceDescription: selectedWorkflowPath != null
-            ? 'ComfyUI workflow "$selectedWorkflowPath"'
-            : 'ComfyUI workflow JSON',
-        // Built-in Z-Image stays at 8 steps, CFG 1, res_multistep / simple.
-        // Every other graph takes Image Generation's steps. Sampler, CFG, and
-        // scheduler are replaced only after "Load settings from workflow",
-        // so a Qwen graph is not smashed with Euler / CFG 7 by default.
-        followFormSampler: followFormSampler && !useZImageBuiltin,
-        applySteps: !useZImageBuiltin,
-        workflowFields: workflowFields,
-      );
+      await _learnWidgetOrders(serverUrl, workflowTemplate, headers: headers);
+      _throwIfCancelled();
+
+      Future<({Map<String, dynamic> workflow, bool usedInit})> buildGraph(
+        Txt2ImgParams p,
+        int seed, {
+        bool fromAnchor = false,
+      }) async {
+        // Reference picture (image-to-image): upload it, then either hand it
+        // to a workflow that asks for it, or rewire a text-to-image graph.
+        String? initImageName = fromAnchor ? kComfyAnchorImageName : null;
+        if (!fromAnchor && p.initImage != null) {
+          try {
+            initImageName = await _uploadInputImage(
+              serverUrl,
+              p.initImage!,
+              headers: headers,
+            );
+          } catch (e) {
+            debugPrint('⚠️ ComfyUI reference upload failed: $e');
+          }
+          _throwIfCancelled();
+        }
+        // A second reference (clothing to put on the first one's character).
+        String? secondImageName;
+        if (!fromAnchor && initImageName != null && p.secondImage != null) {
+          secondImageName = await _uploadInputImage(
+            serverUrl,
+            p.secondImage!,
+            headers: headers,
+          );
+          _throwIfCancelled();
+        }
+        final templateTakesInit = initImageName != null &&
+            workflowTemplate.contains(kComfyInitImagePlaceholder);
+        final template = templateTakesInit
+            ? workflowTemplate
+                .replaceAll(
+                    kComfyInitImagePlaceholder, _jsonEscape(initImageName))
+                .replaceAll(kComfyInitStrengthPlaceholder,
+                    p.initImageStrength.toString())
+            : workflowTemplate;
+
+        // An editing model reads the picture with the prompt, so it gets the
+        // instruction-style prompt instead of the description.
+        final asEdit = initImageName != null &&
+            p.editPrompt != null &&
+            comfyWorkflowTextHasEditEncoder(template);
+        var buildParams = asEdit ? p.asEditRequest() : p;
+        // Qwen-Image 2.1 returns real transparency when asked: better
+        // edges than removing a white backdrop afterwards, at no cost.
+        if (p.transparentBackground &&
+            template.contains(kComfyQwen21Encoder)) {
+          buildParams =
+              buildParams.withPrompt(askForTransparency(buildParams.prompt));
+        }
+
+        // Build workflow by substituting params into a template
+        final graph = _buildWorkflow(
+          template: template,
+          params: buildParams,
+          actualSeed: seed,
+          checkpoint: ckpt,
+          samplerName: resolvedSamplerName,
+          schedulerName: resolvedSchedulerName,
+          sourceDescription: selectedWorkflowPath != null
+              ? 'ComfyUI workflow "$selectedWorkflowPath"'
+              : 'ComfyUI workflow JSON',
+          // Built-in Z-Image stays at 8 steps, CFG 1, res_multistep / simple.
+          // Every other graph takes Image Generation's steps. Sampler, CFG, and
+          // scheduler are replaced only after "Load settings from workflow",
+          // so a Qwen graph is not smashed with Euler / CFG 7 by default.
+          followFormSampler: followFormSampler && !useZImageBuiltin,
+          applySteps: !useZImageBuiltin,
+          workflowFields: workflowFields,
+        );
+        // A template read back from the server may itself be a chained
+        // graph from an earlier set.
+        stripComfyChainNodes(graph);
+
+        final usedInitImage = templateTakesInit ||
+            (initImageName != null &&
+                applyComfyReferenceImage(
+                      graph,
+                      imageName: initImageName,
+                      strength: p.initImageStrength,
+                      width: p.width,
+                      height: p.height,
+                      referenceResolution: p.referenceResolution,
+                      secondImageName: secondImageName,
+                    ) !=
+                    ComfyInitImageMode.none);
+        if (p.secondImage != null && !graph.containsKey(kComfySecondLoadId)) {
+          throw const SecondImageUnsupported();
+        }
+        return (workflow: graph, usedInit: usedInitImage);
+      }
+
+      final built =
+          await buildGraph(params, actualSeed, fromAnchor: anchor != null);
+      var workflow = built.workflow;
+      final usedInitImage = built.usedInit;
+      if (anchor != null) {
+        // The reference is a picture this server has yet to make: put the
+        // graph that makes it in front of this one.
+        final first = await buildGraph(
+            anchor, anchor.seed < 0 ? actualSeed : anchor.seed);
+        final chained = usedInitImage
+            ? chainComfyWorkflows(anchor: first.workflow, main: workflow)
+            : null;
+        if (chained == null) throw const ComfyChainUnsupported();
+        workflow = chained;
+      }
 
       final body = jsonEncode({
         'prompt': workflow,
@@ -1218,11 +1358,17 @@ class ComfyUIService {
       }
       _activePromptId = promptId;
       livePromptId = promptId;
+      onQueued?.call(promptId);
       _throwIfCancelled();
 
       // Wait for the job to complete, then download images from /view
-      final outputs =
-          await _waitForOutputs(serverUrl, promptId, headers: headers);
+      final outputs = await _waitForOutputs(
+        serverUrl,
+        promptId,
+        headers: headers,
+        timeout: timeout,
+        isCancelled: isCancelled,
+      );
       emitProgress(0.93);
       if (outputs.isEmpty) {
         throw Exception('ComfyUI returned no images for prompt $promptId');
@@ -1292,6 +1438,7 @@ class ComfyUIService {
           'workflow': workflow,
         }),
         seed: actualSeed,
+        usedInitImage: usedInitImage,
         allImages: imageList,
       );
     } finally {
@@ -1317,6 +1464,83 @@ class ComfyUIService {
       _activePromptId = null;
       _cancelRequested = false;
     }
+  }
+
+  /// A canvas save lists each node's widget values without names. For node
+  /// types the app doesn't know, ask the server how they are ordered, so
+  /// custom nodes and newer core nodes convert instead of losing their
+  /// settings.
+  Future<void> _learnWidgetOrders(
+    String serverUrl,
+    String template, {
+    Map<String, String>? headers,
+  }) async {
+    Object? decoded;
+    try {
+      decoded = jsonDecode(template);
+    } catch (_) {
+      return; // A template with placeholders; not a canvas save.
+    }
+    final unknown = comfyUnknownCanvasNodeTypes(decoded);
+    if (unknown.isEmpty) return;
+    await Future.wait([
+      for (final type in unknown)
+        () async {
+          try {
+            final res = await _comfyGet(
+              serverUrl,
+              '/object_info/${Uri.encodeComponent(type)}',
+              headers: headers,
+            );
+            if (res.statusCode != 200) return;
+            final data = jsonDecode(res.body);
+            final info = data is Map ? data[type] : null;
+            if (info is Map) {
+              registerComfyWidgetOrder(
+                  type, comfyWidgetOrderFromObjectInfo(info));
+            }
+          } catch (e) {
+            debugPrint('⚠️ ComfyUI object_info/$type: $e');
+          }
+        }(),
+    ]);
+  }
+
+  /// Uploads a picture to ComfyUI's input folder and returns the name a
+  /// `LoadImage` node takes.
+  Future<String> _uploadInputImage(
+    String serverUrl,
+    Uint8List bytes, {
+    Map<String, String>? headers,
+  }) async {
+    // Named by content, so the same reference is stored once.
+    var hash = 0x811c9dc5;
+    for (final b in bytes) {
+      hash = ((hash ^ b) * 0x01000193) & 0xFFFFFFFF;
+    }
+    final request =
+        http.MultipartRequest('POST', Uri.parse('$serverUrl/upload/image'))
+          ..headers.addAll(headers ?? const {})
+          ..fields['overwrite'] = 'true'
+          ..fields['type'] = 'input'
+          ..files.add(http.MultipartFile.fromBytes(
+            'image',
+            bytes,
+            filename: 'lmmini_ref_${hash.toRadixString(16)}.png',
+          ));
+    final streamed =
+        await _client.send(request).timeout(const Duration(minutes: 2));
+    final res = await http.Response.fromStream(streamed);
+    if (res.statusCode != 200) {
+      throw Exception('ComfyUI /upload/image failed: HTTP ${res.statusCode}');
+    }
+    final data = jsonDecode(res.body);
+    final name = data is Map ? data['name']?.toString() : null;
+    if (name == null || name.isEmpty) {
+      throw Exception('ComfyUI /upload/image returned no file name');
+    }
+    final subfolder = data is Map ? data['subfolder']?.toString() ?? '' : '';
+    return subfolder.isEmpty ? name : '$subfolder/$name';
   }
 
   /// Substitute the user-facing parameters into the workflow JSON template.
@@ -1433,6 +1657,24 @@ class ComfyUIService {
 
       final classType = node['class_type']?.toString() ?? '';
 
+      // Custom-sampler graphs keep the seed in a noise node and the
+      // conditioning on a guider instead of on a KSampler.
+      if (classType == 'RandomNoise' && inputs.containsKey('noise_seed')) {
+        inputs['noise_seed'] = actualSeed;
+      }
+      final isGuider = classType.toLowerCase().contains('guider') &&
+          comfyLinkNodeId(inputs['positive'] ?? inputs['conditioning']) != null;
+      if (isGuider) {
+        applyComfyConditioningPrompts(
+          workflow,
+          positiveNodeId:
+              comfyLinkNodeId(inputs['positive'] ?? inputs['conditioning']),
+          negativeNodeId: comfyLinkNodeId(inputs['negative']),
+          positivePrompt: params.prompt,
+          negativePrompt: params.negativePrompt,
+        );
+      }
+
       if (classType == 'KSampler' || classType == 'KSamplerAdvanced') {
         if (inputs.containsKey('seed')) inputs['seed'] = actualSeed;
         if (inputs.containsKey('noise_seed')) inputs['noise_seed'] = actualSeed;
@@ -1462,7 +1704,8 @@ class ComfyUIService {
           inputs['ckpt_name'] = checkpoint;
         }
         if (inputs.containsKey('unet_name') &&
-            !_classicCheckpointNames.contains(checkpoint)) {
+            !_classicCheckpointNames.contains(checkpoint) &&
+            comfyModelFitsLoader(classType, checkpoint)) {
           inputs['unet_name'] = checkpoint;
         }
       }
@@ -1592,12 +1835,27 @@ class ComfyUIService {
     String promptId, {
     Map<String, String>? headers,
     Duration timeout = const Duration(minutes: 10),
+    bool Function()? isCancelled,
   }) async {
     final deadline = DateTime.now().add(timeout);
-    while (DateTime.now().isBefore(deadline)) {
+    // Several jobs may be waiting at once (a queued batch), and the shared
+    // cancel flag is cleared by whichever finishes first, so a batch brings
+    // its own cancel check.
+    void throwIfCancelled() {
       _throwIfCancelled();
+      if (isCancelled?.call() ?? false) throw ImageGenerationCancelled();
+    }
+
+    // The server keeps working while the phone suspends the app, so the
+    // clock can pass the deadline with the result already there. Always
+    // look once more before giving up.
+    var lastLook = false;
+    var polls = 0;
+    while (!lastLook) {
+      lastLook = !DateTime.now().isBefore(deadline);
+      throwIfCancelled();
       await Future<void>.delayed(const Duration(milliseconds: 750));
-      _throwIfCancelled();
+      throwIfCancelled();
       try {
         final res = await _client
             .get(Uri.parse('$serverUrl/history/$promptId'), headers: headers)
@@ -1605,10 +1863,21 @@ class ComfyUIService {
         if (res.statusCode != 200) continue;
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final entry = data[promptId] as Map<String, dynamic>?;
-        if (entry == null) continue;
+        if (entry == null) {
+          // Not finished. Every few looks, make sure the job still exists:
+          // one removed from the queue on the server never finishes.
+          polls++;
+          if (polls % 6 == 0 &&
+              await _jobIsGone(serverUrl, promptId, headers: headers)) {
+            throw ImageGenerationCancelled();
+          }
+          continue;
+        }
         if (comfyHistoryWasInterrupted(entry)) {
           throw ImageGenerationCancelled();
         }
+        final failure = comfyHistoryError(entry);
+        if (failure != null) throw _ComfyJobFailed(failure);
         final outputs = entry['outputs'] as Map<String, dynamic>?;
         if (outputs == null || outputs.isEmpty) continue;
 
@@ -1637,11 +1906,67 @@ class ComfyUIService {
         if (result.isNotEmpty) return result;
       } on ImageGenerationCancelled {
         rethrow;
+      } on _ComfyJobFailed catch (e) {
+        throw Exception('ComfyUI could not make the image: ${e.message}');
       } catch (e) {
         debugPrint('⚠️ ComfyUI history poll: $e');
       }
     }
     throw Exception('ComfyUI prompt $promptId timed out');
+  }
+
+  /// Whether a job is neither waiting, running nor finished on the server:
+  /// someone removed it from the queue there. Checked twice around the
+  /// history, because a job leaves the queue a moment before its result
+  /// appears.
+  Future<bool> _jobIsGone(
+    String serverUrl,
+    String promptId, {
+    Map<String, String>? headers,
+  }) async {
+    Future<bool?> inQueue() async {
+      final res = await _comfyGet(serverUrl, '/queue',
+          headers: headers, timeout: const Duration(seconds: 10));
+      if (res.statusCode != 200) return null;
+      final data = jsonDecode(res.body);
+      if (data is! Map) return null;
+      return comfyQueueHasPrompt(data, promptId);
+    }
+
+    try {
+      if (await inQueue() != false) return false;
+      await Future<void>.delayed(const Duration(seconds: 2));
+      final history = await _client
+          .get(Uri.parse('$serverUrl/history/$promptId'), headers: headers)
+          .timeout(const Duration(seconds: 10));
+      if (history.statusCode != 200) return false;
+      final data = jsonDecode(history.body);
+      if (data is Map && data[promptId] != null) return false;
+      return await inQueue() == false;
+    } catch (_) {
+      return false; // Can't tell; keep waiting.
+    }
+  }
+
+  /// Removes jobs that are still waiting in the server's queue (a batch
+  /// that was cancelled). The running job is stopped with [interrupt].
+  Future<void> deleteQueued(
+    String serverUrl,
+    List<String> promptIds, {
+    Map<String, String>? headers,
+  }) async {
+    if (promptIds.isEmpty) return;
+    try {
+      await _client
+          .post(
+            Uri.parse('$serverUrl/queue'),
+            headers: {'Content-Type': 'application/json', ...?headers},
+            body: jsonEncode({'delete': promptIds}),
+          )
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      debugPrint('⚠️ ComfyUI queue delete: $e');
+    }
   }
 
   Future<WebSocket?> _openProgressSocket(
@@ -1715,4 +2040,11 @@ class _ComfyOutput {
     required this.subfolder,
     required this.type,
   });
+}
+
+/// A job that ended with an error on the server (not a poll that failed).
+class _ComfyJobFailed implements Exception {
+  final String message;
+
+  const _ComfyJobFailed(this.message);
 }

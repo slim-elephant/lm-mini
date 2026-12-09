@@ -2,6 +2,69 @@ import 'package:lm_mini_premium/lm_mini_premium.dart';
 
 import 'param_preset.dart';
 
+/// A set of expression sprites showing a persona in other clothes. The
+/// persona's own `expressionSprites` are its default outfit.
+class PersonaOutfit {
+  final String id;
+  final String name;
+
+  /// What the clothing looks like, as given to the image model.
+  final String description;
+
+  /// Emotion label → image path relative to the app documents directory.
+  final Map<String, String> sprites;
+
+  const PersonaOutfit({
+    required this.id,
+    required this.name,
+    this.description = '',
+    this.sprites = const {},
+  });
+
+  PersonaOutfit copyWith({
+    String? name,
+    String? description,
+    Map<String, String>? sprites,
+  }) =>
+      PersonaOutfit(
+        id: id,
+        name: name ?? this.name,
+        description: description ?? this.description,
+        sprites: sprites ?? this.sprites,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        if (description.isNotEmpty) 'description': description,
+        'sprites': sprites,
+      };
+
+  static PersonaOutfit? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    final name = raw['name'];
+    if (id is! String || id.isEmpty || name is! String) return null;
+    final sprites = <String, String>{};
+    final rawSprites = raw['sprites'];
+    if (rawSprites is Map) {
+      for (final e in rawSprites.entries) {
+        if (e.key is String && e.value is String) {
+          sprites[e.key as String] = e.value as String;
+        }
+      }
+    }
+    return PersonaOutfit(
+      id: id,
+      name: name,
+      description: raw['description'] is String
+          ? raw['description'] as String
+          : '',
+      sprites: sprites,
+    );
+  }
+}
+
 /// A saved system prompt that can be reused across chats.
 /// When persona fields (avatarPath, color, defaultModelId) are set,
 /// it acts as a full "Persona" for group chat use.
@@ -23,6 +86,23 @@ class SystemPrompt {
 
   /// Zoom into face for bubble crop (≥1). Null → 1.0.
   final double? avatarFocusScale;
+
+  /// Framing of expression sprites when they are used as the message avatar
+  /// (same meaning as the avatar focus fields). Null → top of the image at
+  /// 1× zoom. One framing covers every sprite, since a set shares its pose.
+  final double? spriteFocusX;
+  final double? spriteFocusY;
+  final double? spriteFocusScale;
+
+  /// Appearance prompt (hair, eyes, clothing, art style) last used to
+  /// generate this persona's sprites; reused when a missing expression is
+  /// created while chatting.
+  final String? spriteAppearance;
+
+  /// Scene picture shown behind this persona's one-to-one chats, relative
+  /// to the app documents directory. A wallpaper chosen for a single chat
+  /// still wins; this replaces only the global wallpaper.
+  final String? sceneBackgroundPath;
 
   /// Cached glass-frame colors from the avatar (ARGB). Avoids re-scanning on open.
   final int? palettePrimary;
@@ -108,6 +188,14 @@ class SystemPrompt {
   /// path relative to the app documents directory.
   final Map<String, String>? expressionSprites;
 
+  /// Other outfits: further sprite sets of the same character in different
+  /// clothes. Null or empty = only the default set.
+  final List<PersonaOutfit>? outfits;
+
+  /// The outfit the persona is wearing ([PersonaOutfit.id]); null = the
+  /// default set.
+  final String? activeOutfitId;
+
   SystemPrompt({
     required this.id,
     required this.name,
@@ -119,6 +207,11 @@ class SystemPrompt {
     this.avatarFocusX,
     this.avatarFocusY,
     this.avatarFocusScale,
+    this.spriteFocusX,
+    this.spriteFocusY,
+    this.spriteFocusScale,
+    this.spriteAppearance,
+    this.sceneBackgroundPath,
     this.palettePrimary,
     this.paletteSecondary,
     this.color,
@@ -140,11 +233,41 @@ class SystemPrompt {
     this.greeting,
     this.alternateGreetings,
     this.expressionSprites,
+    this.outfits,
+    this.activeOutfitId,
   });
 
-  /// Whether this persona has at least one expression sprite.
-  bool get hasExpressionSprites =>
-      expressionSprites != null && expressionSprites!.isNotEmpty;
+  /// The outfit being worn, or null for the default set (also when the
+  /// saved id no longer matches an outfit).
+  PersonaOutfit? get activeOutfit {
+    final id = activeOutfitId;
+    if (id == null) return null;
+    for (final o in outfits ?? const <PersonaOutfit>[]) {
+      if (o.id == id) return o;
+    }
+    return null;
+  }
+
+  /// The sprites shown in chat: the worn outfit's, else the default set.
+  Map<String, String>? get activeSprites =>
+      activeOutfit?.sprites ?? expressionSprites;
+
+  /// This persona with [sprites] as the set it is wearing.
+  SystemPrompt withActiveSprites(Map<String, String> sprites) {
+    final worn = activeOutfit;
+    if (worn == null) {
+      return sprites.isEmpty
+          ? copyWith(clearExpressionSprites: true)
+          : copyWith(expressionSprites: sprites);
+    }
+    return copyWith(outfits: [
+      for (final o in outfits!)
+        o.id == worn.id ? o.copyWith(sprites: sprites) : o,
+    ]);
+  }
+
+  /// Whether the set being worn has at least one expression sprite.
+  bool get hasExpressionSprites => activeSprites?.isNotEmpty ?? false;
 
   /// Whether this system prompt has persona fields configured
   bool get isPersona =>
@@ -173,6 +296,13 @@ class SystemPrompt {
     double? avatarFocusY,
     double? avatarFocusScale,
     bool clearAvatarFocus = false,
+    double? spriteFocusX,
+    double? spriteFocusY,
+    double? spriteFocusScale,
+    bool clearSpriteFocus = false,
+    String? spriteAppearance,
+    String? sceneBackgroundPath,
+    bool clearSceneBackground = false,
     int? palettePrimary,
     int? paletteSecondary,
     bool clearPalette = false,
@@ -210,6 +340,9 @@ class SystemPrompt {
     List<String>? alternateGreetings,
     bool clearAlternateGreetings = false,
     Map<String, String>? expressionSprites,
+    List<PersonaOutfit>? outfits,
+    String? activeOutfitId,
+    bool clearActiveOutfit = false,
     bool clearExpressionSprites = false,
   }) {
     return SystemPrompt(
@@ -230,6 +363,17 @@ class SystemPrompt {
       avatarFocusScale: clearAvatar || clearAvatarFocus
           ? null
           : (avatarFocusScale ?? this.avatarFocusScale),
+      spriteFocusX:
+          clearSpriteFocus ? null : (spriteFocusX ?? this.spriteFocusX),
+      spriteFocusY:
+          clearSpriteFocus ? null : (spriteFocusY ?? this.spriteFocusY),
+      spriteFocusScale: clearSpriteFocus
+          ? null
+          : (spriteFocusScale ?? this.spriteFocusScale),
+      spriteAppearance: spriteAppearance ?? this.spriteAppearance,
+      sceneBackgroundPath: clearSceneBackground
+          ? null
+          : (sceneBackgroundPath ?? this.sceneBackgroundPath),
       palettePrimary: clearAvatar || clearPalette
           ? null
           : (palettePrimary ?? this.palettePrimary),
@@ -278,6 +422,9 @@ class SystemPrompt {
       expressionSprites: clearExpressionSprites
           ? null
           : (expressionSprites ?? this.expressionSprites),
+      outfits: outfits ?? this.outfits,
+      activeOutfitId:
+          clearActiveOutfit ? null : (activeOutfitId ?? this.activeOutfitId),
     );
   }
 
@@ -292,6 +439,12 @@ class SystemPrompt {
         if (avatarFocusX != null) 'avatarFocusX': avatarFocusX,
         if (avatarFocusY != null) 'avatarFocusY': avatarFocusY,
         if (avatarFocusScale != null) 'avatarFocusScale': avatarFocusScale,
+        if (spriteFocusX != null) 'spriteFocusX': spriteFocusX,
+        if (spriteFocusY != null) 'spriteFocusY': spriteFocusY,
+        if (spriteFocusScale != null) 'spriteFocusScale': spriteFocusScale,
+        if (spriteAppearance != null) 'spriteAppearance': spriteAppearance,
+        if (sceneBackgroundPath != null)
+          'sceneBackgroundPath': sceneBackgroundPath,
         if (palettePrimary != null) 'palettePrimary': palettePrimary,
         if (paletteSecondary != null) 'paletteSecondary': paletteSecondary,
         if (color != null) 'color': color,
@@ -318,7 +471,11 @@ class SystemPrompt {
         if (greeting != null && greeting!.isNotEmpty) 'greeting': greeting,
         if (alternateGreetings != null && alternateGreetings!.isNotEmpty)
           'alternateGreetings': alternateGreetings,
-        if (hasExpressionSprites) 'expressionSprites': expressionSprites,
+        if (expressionSprites != null && expressionSprites!.isNotEmpty)
+          'expressionSprites': expressionSprites,
+        if (outfits != null && outfits!.isNotEmpty)
+          'outfits': [for (final o in outfits!) o.toJson()],
+        if (activeOutfitId != null) 'activeOutfitId': activeOutfitId,
       };
 
   factory SystemPrompt.fromJson(Map<String, dynamic> json) => SystemPrompt(
@@ -332,6 +489,11 @@ class SystemPrompt {
         avatarFocusX: (json['avatarFocusX'] as num?)?.toDouble(),
         avatarFocusY: (json['avatarFocusY'] as num?)?.toDouble(),
         avatarFocusScale: (json['avatarFocusScale'] as num?)?.toDouble(),
+        spriteFocusX: (json['spriteFocusX'] as num?)?.toDouble(),
+        spriteFocusY: (json['spriteFocusY'] as num?)?.toDouble(),
+        spriteFocusScale: (json['spriteFocusScale'] as num?)?.toDouble(),
+        spriteAppearance: json['spriteAppearance'] as String?,
+        sceneBackgroundPath: json['sceneBackgroundPath'] as String?,
         palettePrimary: _parseArgb(json['palettePrimary']),
         paletteSecondary: _parseArgb(json['paletteSecondary']),
         color: _parseArgb(json['color']),
@@ -357,6 +519,14 @@ class SystemPrompt {
             .where((e) => e.trim().isNotEmpty)
             .toList(),
         expressionSprites: _parseSprites(json['expressionSprites']),
+        outfits: json['outfits'] is List
+            ? [
+                for (final o in json['outfits'] as List)
+                  if (PersonaOutfit.fromJson(o) != null)
+                    PersonaOutfit.fromJson(o)!,
+              ]
+            : null,
+        activeOutfitId: json['activeOutfitId'] as String?,
       );
 
   static Map<String, String>? _parseSprites(dynamic raw) {

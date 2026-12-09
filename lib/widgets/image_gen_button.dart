@@ -356,7 +356,9 @@ class _ImageGenButtonState extends State<ImageGenButton> {
       _showUnreachableBanner(
         settings.imageGenProvider == 'onDevice'
             ? 'No on-device SD checkpoint selected. Go to Settings → Image Generation and download/activate a model.'
-            : 'No image generation server configured. Go to Settings → Image Generation to set the server URL.',
+            : settings.imageGenProvider == 'cloud'
+                ? 'No cloud provider chosen for images. Go to Settings → Image Generation to pick one.'
+                : 'No image generation server configured. Go to Settings → Image Generation to set the server URL.',
       );
       return;
     }

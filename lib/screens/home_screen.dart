@@ -22,6 +22,7 @@ import '../utils/layout_utils.dart';
 import '../utils/localhost_connection_error.dart';
 import '../utils/lan_server_error.dart';
 import '../widgets/compact_error_banner.dart';
+import '../widgets/persona_reorder_sheet.dart';
 import '../widgets/setup_help_banner.dart';
 import 'chat_screen.dart';
 import 'settings_screen.dart';
@@ -1331,6 +1332,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.only(right: 18),
                   child: GestureDetector(
                     onTap: () => PersonaProfileScreen.open(context, persona),
+                    // Hold a persona to put them in your own order.
+                    onLongPress: personas.length < 2
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            PersonaReorderSheet.show(context);
+                          },
                     child: personaColumn(
                       label: persona.name,
                       avatar: Builder(

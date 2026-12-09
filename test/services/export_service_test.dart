@@ -1,3 +1,6 @@
+import 'package:lm_mini/utils/chat_look.dart';
+import 'package:image/image.dart' as img;
+import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
@@ -224,5 +227,33 @@ void main() {
         doc.dispose();
       }
     });
+  });
+
+  test('PDF leaves out the look pictures sent for the model only', () async {
+    final picture = Uint8List.fromList(
+        img.encodeJpg(img.Image(width: 400, height: 400), quality: 95));
+    final url = 'data:image/jpeg;base64,${base64Encode(picture)}';
+    final message = ChatMessage(
+      id: 'u1',
+      content: 'Hello',
+      role: 'user',
+      timestamp: DateTime(2026, 10, 1, 12, 30),
+      imageUrls: [url],
+    );
+    Future<int> size(Map<String, dynamic> settings) async =>
+        (await ExportService()
+                .buildPdfBytes(_conv('Look', settings: settings), [message]))
+            .length;
+
+    final shown = await size({});
+    final hidden = await size({
+      kChatLookSigsKey: {chatLookSignature(url): 'persona|outfit'}
+    });
+    // A picture the user attached is in the PDF; a look picture is not.
+    expect(shown - hidden, greaterThan(1000));
+    final other = await size({
+      kChatLookSigsKey: {'some-other-signature': 'persona|outfit'}
+    });
+    expect(other, closeTo(shown, 50));
   });
 }

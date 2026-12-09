@@ -8,6 +8,20 @@ import 'package:lm_mini/desktop/host/desktop_relay_client.dart';
 import 'package:lm_mini/desktop/host/desktop_request_proxy.dart';
 
 void main() {
+  test('a large JSON reply is sent in pieces that rebuild it exactly', () {
+    final payload = jsonEncode({
+      'text': List.filled(4000, 'héllo 😀 wörld').join(' '),
+    });
+    final pieces = DesktopRequestProxy.jsonChunks(payload, size: 1000).toList();
+    expect(pieces.length, greaterThan(10));
+    expect(pieces.every((p) => p.length <= 1000 && p.isNotEmpty), isTrue);
+    expect(pieces.join(), payload);
+    // Each piece is encoded on its own: no emoji may be cut in half.
+    final bytes = <int>[for (final p in pieces) ...utf8.encode(p)];
+    expect(utf8.decode(bytes), payload);
+    expect(DesktopRequestProxy.jsonChunks('{}').toList(), ['{}']);
+  });
+
   _comfyMiniRoutingTests();
   group('DesktopRequestProxy path helpers', () {
     test('rewriteSidecarPath maps LM Studio REST to OpenAI /v1/models', () {

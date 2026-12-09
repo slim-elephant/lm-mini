@@ -55,7 +55,7 @@ abstract final class OneShotCompletion {
               {'role': 'user', 'content': userPrompt},
             ],
             'temperature': settings.temperature,
-            'max_tokens': settings.maxTokens,
+            if (settings.maxTokens > 0) 'max_tokens': settings.maxTokens,
             'stream': false,
           }),
         )

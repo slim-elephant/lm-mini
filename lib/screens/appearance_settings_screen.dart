@@ -1,3 +1,5 @@
+import '../pro/pro_features.dart';
+import 'subscription_screen.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -254,41 +256,127 @@ class AppearanceSettingsScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                // Characters: how their sprites show and what they may do
+                // on their own.
+                const SizedBox(height: 22),
+                _sectionLabel(context, l10n.appearancePersonaSection),
                 const SizedBox(height: 10),
                 _card(
                   context,
-                  child: DesktopPreferenceRow(
-                    icon: Icons.theater_comedy_outlined,
-                    title: l10n.appearanceExpressionSprites,
-                    subtitle:
-                        '${l10n.betaBadge} · ${l10n.appearanceExpressionSpritesSubtitle}',
-                    trailing: DropdownButton<String>(
-                      value: settingsProvider.settings.expressionSpriteMode,
-                      underline: const SizedBox.shrink(),
-                      onChanged: (v) {
-                        if (v != null) {
-                          settingsProvider.updateExpressionSpriteMode(v);
-                        }
-                      },
-                      items: [
-                        DropdownMenuItem(
-                          value: 'both',
-                          child: Text(l10n.expressionSpriteModeBoth),
+                  child: Column(
+                    children: [
+                      DesktopPreferenceRow(
+                        icon: Icons.theater_comedy_outlined,
+                        title: l10n.appearanceExpressionSprites,
+                        subtitle: l10n.appearanceExpressionSpritesSubtitle,
+                        trailing: _choice(
+                          value: settingsProvider.settings.expressionSpriteMode,
+                          onChanged:
+                              settingsProvider.updateExpressionSpriteMode,
+                          options: [
+                            ('both', l10n.expressionSpriteModeBoth, null),
+                            ('panel', l10n.expressionSpriteModePanel, null),
+                            ('avatar', l10n.expressionSpriteModeAvatar, null),
+                            ('off', l10n.expressionSpriteModeOff, null),
+                          ],
                         ),
-                        DropdownMenuItem(
-                          value: 'panel',
-                          child: Text(l10n.expressionSpriteModePanel),
+                      ),
+                      if (settingsProvider.settings.showsSpritePanel) ...[
+                        const Divider(height: 1),
+                        DesktopPreferenceRow(
+                          icon: Icons.photo_size_select_large_outlined,
+                          title: l10n.appearanceSpriteSize,
+                          trailing: _choice(
+                            value: settingsProvider.settings.spritePanelSize,
+                            onChanged: settingsProvider.updateSpritePanelSize,
+                            options: [
+                              ('small', l10n.spriteSizeSmall, null),
+                              ('medium', l10n.spriteSizeMedium, null),
+                              ('large', l10n.spriteSizeLarge, null),
+                            ],
+                          ),
                         ),
-                        DropdownMenuItem(
-                          value: 'avatar',
-                          child: Text(l10n.expressionSpriteModeAvatar),
-                        ),
-                        DropdownMenuItem(
-                          value: 'off',
-                          child: Text(l10n.expressionSpriteModeOff),
+                        const Divider(height: 1),
+                        DesktopPreferenceRow(
+                          icon: Icons.swap_horiz_rounded,
+                          title: l10n.appearanceSpritePosition,
+                          trailing: _choice(
+                            value:
+                                settingsProvider.settings.spritePanelPosition,
+                            onChanged:
+                                settingsProvider.updateSpritePanelPosition,
+                            options: [
+                              ('left', l10n.spritePositionLeft, null),
+                              ('center', l10n.spritePositionCenter, null),
+                              ('right', l10n.spritePositionRight, null),
+                            ],
+                          ),
                         ),
                       ],
-                    ),
+                      if (settingsProvider.settings.expressionSpriteMode !=
+                          'off') ...[
+                        const Divider(height: 1),
+                        DesktopPreferenceRow(
+                          icon: Icons.checkroom_outlined,
+                          title: l10n.appearanceOutfitFromStory,
+                          subtitle: l10n.appearanceOutfitFromStorySubtitle,
+                          trailing: _choice(
+                            value: settingsProvider.settings.outfitFromStory,
+                            onChanged: (v) => settingsProvider.updateSettings(
+                                settingsProvider.settings
+                                    .copyWith(outfitFromStory: v)),
+                            // A short word in the row; the full choice in
+                            // the menu.
+                            options: [
+                              ('off', l10n.outfitStoryOff, null),
+                              (
+                                'ask',
+                                l10n.outfitStoryAskShort,
+                                l10n.outfitStoryAsk
+                              ),
+                              (
+                                'auto',
+                                l10n.outfitStoryAutoShort,
+                                l10n.outfitStoryAuto
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        DesktopPreferenceRow(
+                          icon: Icons.visibility_outlined,
+                          title: l10n.appearanceSendLook,
+                          subtitle: l10n.appearanceSendLookSubtitle,
+                          trailing: Switch(
+                            value: settingsProvider.settings.sendLookToVision,
+                            onChanged: (v) => settingsProvider.updateSettings(
+                                settingsProvider.settings
+                                    .copyWith(sendLookToVision: v)),
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        DesktopPreferenceRow(
+                          icon: Icons.auto_awesome_outlined,
+                          title: l10n.appearanceSpriteAutoGenerate,
+                          subtitle: l10n.appearanceSpriteAutoGenerateSubtitle,
+                          trailing: Switch(
+                            value: ProFeatures.isPro &&
+                                settingsProvider.settings.spriteAutoGenerate,
+                            onChanged: (v) {
+                              if (!ProFeatures.isPro) {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const SubscriptionScreen(),
+                                  ),
+                                );
+                                return;
+                              }
+                              settingsProvider.updateSpriteAutoGenerate(v);
+                            },
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 const SizedBox(height: 22),
@@ -474,6 +562,48 @@ class AppearanceSettingsScreen extends StatelessWidget {
         ],
       ),
     ];
+  }
+
+  /// A compact picker for a settings row. Each option is
+  /// (value, word shown in the row, fuller wording for the menu or null to
+  /// reuse the word). The row only ever takes the width of the chosen
+  /// word, so a long menu entry can't squeeze the title beside it.
+  Widget _choice({
+    required String value,
+    required List<(String, String, String?)> options,
+    required ValueChanged<String> onChanged,
+  }) {
+    final chosen = options.firstWhere(
+      (o) => o.$1 == value,
+      orElse: () => options.first,
+    );
+    // A menu button, not a dropdown: a dropdown reserves the width of its
+    // widest entry even when a short one is chosen.
+    return PopupMenuButton<String>(
+      initialValue: value,
+      onSelected: onChanged,
+      itemBuilder: (context) => [
+        for (final o in options)
+          PopupMenuItem(value: o.$1, child: Text(o.$3 ?? o.$2)),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 130),
+              child: Text(
+                chosen.$2,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const Icon(Icons.arrow_drop_down),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _sectionLabel(BuildContext context, String title) {

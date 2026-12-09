@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon for the generation and download notifications: a chat
+     bubble in one colour. A launcher icon is not a valid small icon on every
+     device, and a bad small icon crashes the app when the service starts. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5,3h14a3,3 0,0 1,3 3v9a3,3 0,0 1,-3 3h-7.6l-4.6,3.6a0.8,0.8 0,0 1,-1.3 -0.6V18H5a3,3 0,0 1,-3 -3V6a3,3 0,0 1,3 -3z" />
+</vector>

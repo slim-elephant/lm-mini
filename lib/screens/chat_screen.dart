@@ -1,3 +1,5 @@
+import '../agent/agent_tasks.dart';
+import '../widgets/agent_plan_card.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -84,6 +86,9 @@ import '../widgets/group_participant_glass_chip.dart';
 import '../widgets/semantic_search_dialog.dart';
 import '../models/system_prompt.dart';
 import '../utils/expression_tags.dart';
+import '../pro/personas/sprite_generation.dart';
+import '../pro/personas/sprite_generator.dart';
+import '../widgets/chat_outfit_widgets.dart';
 import '../widgets/expression_sprite_panel.dart';
 import '../widgets/feature_request_unread_listener.dart';
 import '../services/feature_request_service.dart';
@@ -159,6 +164,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   /// Our own open of [ChatScreen.conversationId] has finished.
   bool _initialSelectDone = false;
   bool _reselectQueued = false;
+
   /// Show jump-to-latest control when the user is scrolled away from the bottom.
   bool _showScrollToBottom = false;
   static const double _scrollToBottomThreshold = 120;
@@ -486,6 +492,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     // Image pills / tiles only when the *selected* model is vision-capable.
     final showImagesTile =
         _selectedModelSupportsVision(effectiveSettings, settingsProvider);
+    // The provider attaches the character's look only for such models.
+    chatProvider.modelSeesImages = showImagesTile;
     final autoScrollEnabled = settingsProvider.settings.autoScrollEnabled;
 
     // Follow the latest bubble when enabled and the user hasn't dragged away.
@@ -547,11 +555,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           chatProvider.isLoading || chatProvider.isSendingMessage;
       if (voiceSettings.voiceAutoRead && !_voiceModeActive) {
         // During streaming: feed text to Kokoro sentence-by-sentence
-        if (isStreamActive &&
-            TtsEngine.usesSentenceStreaming(ttsProvider)) {
+        if (isStreamActive && TtsEngine.usesSentenceStreaming(ttsProvider)) {
           final isRemote = ttsProvider == 'kokoro_remote';
-          final isElevenLabs =
-              ttsProvider == TtsEngine.elevenLabs;
+          final isElevenLabs = ttsProvider == TtsEngine.elevenLabs;
           final isGrok = ttsProvider == TtsEngine.grok;
           final kokoroTts = (!isRemote && !isElevenLabs && !isGrok)
               ? KokoroTtsService()
@@ -758,8 +764,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       _speakWithNativeTts(textToRead, voiceSettings);
                     }
                   });
-                } else if (ttsProvider ==
-                    TtsEngine.elevenLabs) {
+                } else if (ttsProvider == TtsEngine.elevenLabs) {
                   final elTts = ElevenLabsTtsService();
                   elTts
                       .initialize(
@@ -815,8 +820,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       // Check for review prompt when message exchange completes successfully
       if (_wasLoading && !isStreamActive) {
         final replyCompleted = chatProvider.takeReviewEligibleReply();
-        final voiceActive = _voiceModeActive ||
-            chatProvider.voiceCallConversationId != null;
+        final voiceActive =
+            _voiceModeActive || chatProvider.voiceCallConversationId != null;
         if (chatProvider.error == null) {
           WidgetsBinding.instance.addPostFrameCallback((_) async {
             if (!mounted) return;
@@ -1000,6 +1005,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                               setState(() => _voiceModeActive = false);
                             }
                           },
+                          onShowTasks: agentTasksIn(
+                                      chatProvider.currentMessages)
+                                  .isEmpty
+                              ? null
+                              : () => _showAgentTasks(context),
                           menuItems: menuItems,
                           onMenuSelected: (id) {
                             switch (id) {
@@ -1108,7 +1118,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         // (Watch, Siri, sync): bring this one back.
                         if (!_reselectQueued) {
                           _reselectQueued = true;
-                          WidgetsBinding.instance.addPostFrameCallback((_) async {
+                          WidgetsBinding.instance
+                              .addPostFrameCallback((_) async {
                             if (!mounted) return;
                             await context
                                 .read<ChatProvider>()
@@ -1224,7 +1235,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         conversation?.settings['assistantAvatar'] as String? ??
                         bubblePersona?.avatarPath ??
                         settingsProvider.settings.assistantAvatarPath;
-                    final chatBackground =
+                    // A character's own scene sits between the two: it
+                    // replaces the global wallpaper, and a wallpaper picked
+                    // for this chat (or "none") replaces it.
+                    final hasChatWallpaperChoice = chatSettings != null &&
+                        chatSettings.containsKey('chatBackground');
+                    final chatBackground = (hasChatWallpaperChoice
+                            ? null
+                            : ImagePickerHelper.resolveImagePathSync(
+                                livePersona?.sceneBackgroundPath)) ??
                         ImagePickerHelper.resolveImagePathSync(
                             chatBackgroundRaw);
                     final backgroundOverlayOpacity = (conversation
@@ -1327,6 +1346,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                     (keyboardOpen ? 0.40 : 0.52);
                                 return Column(
                                   children: [
+                                    const AgentTaskBanner(),
                                     if (chatProvider.thinkingBudgetNotice &&
                                         chatProvider.error == null)
                                       _ThinkingBudgetBanner(
@@ -1340,8 +1360,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                     // mobile data render as the pill above the
                                     // composer instead, never up here too.
                                     ListenableBuilder(
-                                      listenable:
-                                          NetworkStatusService.instance,
+                                      listenable: NetworkStatusService.instance,
                                       builder: (context, _) {
                                         final issue = _connectionIssue(
                                           chatProvider,
@@ -1377,8 +1396,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                               .settings.activeProviderKind,
                                           selectedModel: settingsProvider
                                               .settings.selectedModel,
-                                          onSelectModel: () =>
-                                              _openSelectModel(
+                                          onSelectModel: () => _openSelectModel(
                                             context,
                                             settingsProvider,
                                           ),
@@ -1487,8 +1505,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                                           .isEmpty
                                                       ? _EmptyChatScrollBody(
                                                           personaGreeting: () {
-                                                            final greeting =
-                                                                chatProvider.greetingPreview(
+                                                            final greeting = chatProvider
+                                                                .greetingPreview(
                                                                     settingsProvider
                                                                         .settings);
                                                             if (greeting ==
@@ -1729,7 +1747,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                                                       // delete) it from here.
                                                                       if (m.role ==
                                                                               'user' &&
-                                                                          chatProvider.failedMessageIds.contains(m.id)) {
+                                                                          chatProvider
+                                                                              .failedMessageIds
+                                                                              .contains(m.id)) {
                                                                         isLastAssistantMessage =
                                                                             false;
                                                                         break;
@@ -1752,10 +1772,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
                                                                 final spriteAvatar =
                                                                     _spriteAvatarForMessage(
-                                                                  message: message,
-                                                                  chatProvider: chatProvider,
-                                                                  settingsProvider: settingsProvider,
-                                                                  participant: participant,
+                                                                  message:
+                                                                      message,
+                                                                  chatProvider:
+                                                                      chatProvider,
+                                                                  settingsProvider:
+                                                                      settingsProvider,
+                                                                  participant:
+                                                                      participant,
                                                                 );
                                                                 return AnimatedContainer(
                                                                   duration: const Duration(
@@ -1823,8 +1847,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                                                             ?.displayName,
                                                                     participantAvatarPath:
                                                                         spriteAvatar ??
-                                                                            participant
-                                                                                ?.avatarPath,
+                                                                            participant?.avatarPath,
                                                                     participantColor: participant
                                                                             ?.color ??
                                                                         (chatProvider.isGroupChat
@@ -1832,28 +1855,34 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                                                             : bubblePersona?.color),
                                                                     assistantAvatarAlignment: spriteAvatar !=
                                                                             null
-                                                                        ? const Alignment(
-                                                                            0,
-                                                                            -0.8)
+                                                                        ? _spriteAvatarFraming(
+                                                                                chatProvider: chatProvider,
+                                                                                settingsProvider: settingsProvider,
+                                                                                participant: participant)
+                                                                            .alignment
                                                                         : _resolveAssistantAvatarAlignment(
-                                                                      chatProvider:
-                                                                          chatProvider,
-                                                                      settingsProvider:
-                                                                          settingsProvider,
-                                                                      participant:
-                                                                          participant,
-                                                                    ),
+                                                                            chatProvider:
+                                                                                chatProvider,
+                                                                            settingsProvider:
+                                                                                settingsProvider,
+                                                                            participant:
+                                                                                participant,
+                                                                          ),
                                                                     assistantAvatarScale: spriteAvatar !=
                                                                             null
-                                                                        ? 1.0
+                                                                        ? _spriteAvatarFraming(
+                                                                                chatProvider: chatProvider,
+                                                                                settingsProvider: settingsProvider,
+                                                                                participant: participant)
+                                                                            .scale
                                                                         : _resolveAssistantAvatarScale(
-                                                                      chatProvider:
-                                                                          chatProvider,
-                                                                      settingsProvider:
-                                                                          settingsProvider,
-                                                                      participant:
-                                                                          participant,
-                                                                    ),
+                                                                            chatProvider:
+                                                                                chatProvider,
+                                                                            settingsProvider:
+                                                                                settingsProvider,
+                                                                            participant:
+                                                                                participant,
+                                                                          ),
                                                                     onAssistantAvatarTap:
                                                                         () {
                                                                       if (message
@@ -1933,10 +1962,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                                                         : null,
                                                                     // Branch — Pro; free users get the explainer. Hidden in group chats.
                                                                     onBranch: (!chatProvider.isSendingMessage &&
-                                                                            !chatProvider.isGroupChat &&
-                                                                            (ProFeatures.isPro || ProFeatures.showUpsell))
+                                                                            !chatProvider
+                                                                                .isGroupChat &&
+                                                                            (ProFeatures.isPro ||
+                                                                                ProFeatures
+                                                                                    .showUpsell))
                                                                         ? (ProFeatures.isPro
-                                                                            ? () => _openBranch(message.id)
+                                                                            ? () =>
+                                                                                _openBranch(message.id)
                                                                             : () => showProFeatureTeaser(context, PaywallFeature.branching))
                                                                         : null,
                                                                     onMessageUpdated:
@@ -1948,7 +1981,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                                                     // "Not delivered · Tap to retry"
                                                                     isFailed: message.role ==
                                                                             'user' &&
-                                                                        chatProvider.failedMessageIds.contains(message.id),
+                                                                        chatProvider
+                                                                            .failedMessageIds
+                                                                            .contains(message.id),
                                                                     isRetrying: message.role ==
                                                                             'user' &&
                                                                         chatProvider.retryingMessageId ==
@@ -1957,8 +1992,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                                                                 'user' &&
                                                                             !chatProvider
                                                                                 .isSendingMessage
-                                                                        ? () => chatProvider
-                                                                                .retryFailedMessage(
+                                                                        ? () =>
+                                                                            chatProvider.retryFailedMessage(
                                                                               message.id,
                                                                               settingsProvider.settings,
                                                                               settingsProvider: settingsProvider,
@@ -1972,9 +2007,33 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                                           ),
                                                         ),
                                                 ),
+                                                // What just happened to a character's outfit.
+                                                Builder(builder: (context) {
+                                                  final chip = _outfitNoticeChip(
+                                                    chatProvider: chatProvider,
+                                                    settingsProvider:
+                                                        settingsProvider,
+                                                  );
+                                                  return Positioned(
+                                                    top: 8,
+                                                    left: 12,
+                                                    right: 12,
+                                                    child: Center(
+                                                      child: chip ??
+                                                          const SizedBox
+                                                              .shrink(),
+                                                    ),
+                                                  );
+                                                }),
                                                 // Character expression sprite (visual-novel style).
                                                 Builder(builder: (context) {
-                                                  final sprite = _spritePanelState(
+                                                  _growSpritesForLatestReply(
+                                                    chatProvider: chatProvider,
+                                                    settingsProvider:
+                                                        settingsProvider,
+                                                  );
+                                                  final sprite =
+                                                      _spritePanelState(
                                                     chatProvider: chatProvider,
                                                     settingsProvider:
                                                         settingsProvider,
@@ -1994,29 +2053,63 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                                     child: LayoutBuilder(
                                                       builder: (context, box) =>
                                                           Align(
-                                                        alignment: Alignment
-                                                            .bottomRight,
+                                                        alignment:
+                                                            ExpressionSpritePanel
+                                                                .alignmentFor(
+                                                          settingsProvider
+                                                              .settings
+                                                              .spritePanelPosition,
+                                                        ),
                                                         child: Padding(
-                                                          padding: EdgeInsets.only(
-                                                            right: 8,
-                                                            bottom: _showScrollToBottom
+                                                          // Flush with the composer and the side; only the
+                                                          // collapsed chip keeps a margin. A right-hand
+                                                          // sprite moves up for the scroll-to-bottom button.
+                                                          padding:
+                                                              EdgeInsets.only(
+                                                            left: settingsProvider
+                                                                    .settings
+                                                                    .spritePanelCollapsed
+                                                                ? 8
+                                                                : 0,
+                                                            right: settingsProvider
+                                                                    .settings
+                                                                    .spritePanelCollapsed
+                                                                ? 8
+                                                                : 0,
+                                                            bottom: _showScrollToBottom &&
+                                                                    settingsProvider
+                                                                            .settings
+                                                                            .spritePanelPosition ==
+                                                                        'right'
                                                                 ? 64
-                                                                : 8,
+                                                                : (settingsProvider
+                                                                        .settings
+                                                                        .spritePanelCollapsed
+                                                                    ? 8
+                                                                    : 0),
                                                           ),
                                                           child:
                                                               ExpressionSpritePanel(
-                                                            persona:
-                                                                sprite.persona,
-                                                            expression: sprite
-                                                                .expression,
-                                                            collapsed: settingsProvider
-                                                                .settings
-                                                                .spritePanelCollapsed,
+cast: sprite.cast,
+replying: sprite.replying,
+availableWidth: box.maxWidth,
+onLongPress: () => _openWardrobe(chatProvider, sprite.cast.first.persona),
+                                                            collapsed:
+                                                                settingsProvider
+                                                                    .settings
+                                                                    .spritePanelCollapsed,
                                                             onCollapsedChanged:
                                                                 settingsProvider
                                                                     .setSpritePanelCollapsed,
                                                             availableHeight:
                                                                 box.maxHeight,
+                                                            size: settingsProvider
+                                                                .settings
+                                                                .spritePanelSize,
+                                                            position:
+                                                                settingsProvider
+                                                                    .settings
+                                                                    .spritePanelPosition,
                                                           ),
                                                         ),
                                                       ),
@@ -2076,8 +2169,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                     // explanation; the bubble says "Not
                                     // delivered"). Hides when it clears.
                                     ListenableBuilder(
-                                      listenable:
-                                          NetworkStatusService.instance,
+                                      listenable: NetworkStatusService.instance,
                                       builder: (context, _) {
                                         final issue = _connectionIssue(
                                           chatProvider,
@@ -2592,7 +2684,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     ChatProvider chatProvider,
     SettingsProvider settingsProvider,
   ) {
-    final target = chatProvider.networkTargetSettings(settingsProvider.settings);
+    final target =
+        chatProvider.networkTargetSettings(settingsProvider.settings);
     return resolveConnectionIssue(
       settings: target,
       net: NetworkStatusService.instance.snapshot,
@@ -2696,6 +2789,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (idx >= 0) _scrollToMessage(idx, messageId);
   }
 
+  /// The chat's tasks; picking one scrolls to its answer.
+  Future<void> _showAgentTasks(BuildContext context) async {
+    final chat = context.read<ChatProvider>();
+    final messageId =
+        await showAgentTasksSheet(context, agentTasksIn(chat.currentMessages));
+    if (!mounted || messageId == null) return;
+    final idx = chat.currentMessages.indexWhere((m) => m.id == messageId);
+    if (idx >= 0) _scrollToMessage(idx, messageId);
+  }
+
   /// True when the active chat model accepts image inputs.
   bool _selectedModelSupportsVision(
     AppSettings effectiveSettings,
@@ -2725,22 +2828,222 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }) {
     if (message.role != 'assistant' || message.expression == null) return null;
     if (!settingsProvider.settings.showsSpriteAvatars) return null;
-    final persona = _resolveProfilePersonaForMessage(
+    final persona = _spritePersona(
       chatProvider: chatProvider,
       settingsProvider: settingsProvider,
       participant: participant,
     );
     if (persona == null || !persona.hasExpressionSprites) return null;
-    return spriteForExpression(persona.expressionSprites, message.expression);
+    return spriteForExpression(persona.activeSprites, message.expression);
   }
 
-  /// Persona and expression for the sprite panel: the speaker of the latest
-  /// finished reply (group chats) or the chat's persona.
-  ({SystemPrompt persona, String? expression})? _spritePanelState({
+  /// How a sprite is cropped into the round message avatar: the persona's
+  /// saved framing, or the top of the image at 1× when none is set.
+  /// The persona behind a reply, wearing what it wears in this chat. Used
+  /// only to pick sprites: the copy is never saved back.
+  SystemPrompt? _spritePersona({
+    required ChatProvider chatProvider,
+    required SettingsProvider settingsProvider,
+    GroupChatParticipant? participant,
+  }) {
+    final persona = _resolveProfilePersonaForMessage(
+      chatProvider: chatProvider,
+      settingsProvider: settingsProvider,
+      participant: participant,
+    );
+    return persona == null ? null : chatProvider.dressedForChat(persona);
+  }
+
+  ({Alignment alignment, double scale}) _spriteAvatarFraming({
+    required ChatProvider chatProvider,
+    required SettingsProvider settingsProvider,
+    GroupChatParticipant? participant,
+  }) {
+    final persona = _resolveProfilePersonaForMessage(
+      chatProvider: chatProvider,
+      settingsProvider: settingsProvider,
+      participant: participant,
+    );
+    return (
+      alignment: Alignment(
+        (persona?.spriteFocusX ?? 0).clamp(-1.0, 1.0),
+        (persona?.spriteFocusY ?? -0.8).clamp(-1.0, 1.0),
+      ),
+      scale: (persona?.spriteFocusScale ?? 1.0).clamp(1.0, 3.5),
+    );
+  }
+
+  /// Persona that wrote [message]: the group participant's, or the chat's.
+  SystemPrompt? _personaForAssistantMessage(
+    ChatMessage message, {
+    required ChatProvider chatProvider,
+    required SettingsProvider settingsProvider,
+  }) {
+    GroupChatParticipant? participant;
+    if (chatProvider.isGroupChat) {
+      if (message.participantId == null) return null;
+      for (final p in chatProvider.groupParticipants) {
+        if (p.id == message.participantId) {
+          participant = p;
+          break;
+        }
+      }
+      if (participant == null) return null;
+    }
+    return _spritePersona(
+      chatProvider: chatProvider,
+      settingsProvider: settingsProvider,
+      participant: participant,
+    );
+  }
+
+  /// Who is on stage in the sprite panel, current speaker first: each recent
+  /// speaker that has sprites, with its latest expression. A reply that is
+  /// still streaming counts as soon as it has written an expression tag, so
+  /// the face changes while the text arrives.
+  ({List<SpriteCastMember> cast, bool replying})? _spritePanelState({
     required ChatProvider chatProvider,
     required SettingsProvider settingsProvider,
   }) {
     if (!settingsProvider.settings.showsSpritePanel) return null;
+    final messages = chatProvider.currentMessages;
+    final cast = <SpriteCastMember>[];
+    final seen = <String>{};
+    var replying = false;
+    var scanned = 0;
+    for (var i = messages.length - 1; i >= 0 && scanned < 60; i--) {
+      final m = messages[i];
+      if (m.role != 'assistant') continue;
+      scanned++;
+      final streaming = m.id.startsWith('temp_');
+      if (streaming && scanned == 1) replying = true;
+      final expression =
+          streaming ? chatProvider.streamingExpression : m.expression;
+      // A streaming reply with no tag yet keeps the speaker's last face.
+      if (streaming && expression == null) continue;
+      final persona = _personaForAssistantMessage(
+        m,
+        chatProvider: chatProvider,
+        settingsProvider: settingsProvider,
+      );
+      if (persona == null || !persona.hasExpressionSprites) continue;
+      if (!seen.add(persona.id)) continue;
+      cast.add(SpriteCastMember(persona, expression));
+      // A one-to-one chat has a single character.
+      if (!chatProvider.isGroupChat || cast.length == 3) break;
+    }
+    if (cast.isEmpty) {
+      // No reply yet: the chat's own persona, at rest.
+      if (chatProvider.isGroupChat) return null;
+      final persona = _spritePersona(
+        chatProvider: chatProvider,
+        settingsProvider: settingsProvider,
+      );
+      if (persona == null || !persona.hasExpressionSprites) return null;
+      cast.add(SpriteCastMember(persona, null));
+    }
+    return (cast: cast, replying: replying);
+  }
+
+  /// Lets the user dress [persona] for this chat. The model is told on its
+  /// next turn, since what it wears is part of what it is told about
+  /// itself.
+  void _openWardrobe(ChatProvider chatProvider, SystemPrompt persona) {
+    showChatWardrobeSheet(
+      context,
+      persona: persona,
+      onPick: (outfitId) {
+        if (persona.activeOutfit?.id == outfitId) return;
+        chatProvider.setChatOutfit(persona.id, outfitId, clearNotice: true);
+      },
+    );
+  }
+
+  /// Notice that automatic creation was last started for.
+  String? _autoOutfitKey;
+
+  /// The chip for the chat's latest outfit event, or null. In "create new
+  /// ones" mode an outfit the story asked for is started from here.
+  Widget? _outfitNoticeChip({
+    required ChatProvider chatProvider,
+    required SettingsProvider settingsProvider,
+  }) {
+    final notice = chatProvider.outfitNotice;
+    final conversationId = chatProvider.currentConversation?.id;
+    if (notice == null || conversationId == null) return null;
+    final personaId = notice['personaId'] as String?;
+    final base = _resolveSavedPersonaById(settingsProvider.settings, personaId);
+    if (base == null) return null;
+    final name = (notice['name'] as String?) ?? '';
+    final description = (notice['description'] as String?) ?? name;
+
+    bool create({required bool silent}) => ProSpriteGeneration.createFromStory(
+          context,
+          base,
+          name: name,
+          description: description,
+          silent: silent,
+          // Put it on in the chat that asked, even if another is open by
+          // the time the picture is ready.
+          onReady: (outfitId) => chatProvider.setChatOutfit(
+            base.id,
+            outfitId,
+            conversationId: conversationId,
+            notice: {
+              'type': 'changed',
+              'personaId': base.id,
+              'name': name,
+              'previous': chatProvider.chatOutfitIdFor(base.id) ?? '',
+            },
+          ),
+        );
+
+    final wants = notice['type'] == 'wants';
+    if (wants &&
+        notice['started'] != true &&
+        settingsProvider.settings.outfitFromStory == 'auto') {
+      final key = '$conversationId/$name';
+      if (_autoOutfitKey != key) {
+        _autoOutfitKey = key;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (create(silent: true)) {
+            chatProvider.setOutfitNotice({...notice, 'started': true});
+          }
+        });
+      }
+    }
+    return ChatOutfitNotice(
+      notice: notice,
+      personaName: base.name,
+      onDismiss: () => chatProvider.setOutfitNotice(null),
+      onUndo: () {
+        final previous = (notice['previous'] as String?) ?? '';
+        chatProvider.setChatOutfit(
+          base.id,
+          previous.isEmpty ? null : previous,
+          clearNotice: true,
+        );
+      },
+      onCreate: () {
+        if (create(silent: false)) {
+          chatProvider.setOutfitNotice({...notice, 'started': true});
+        }
+      },
+    );
+  }
+
+  /// Message whose missing sprite was last asked for, so a rebuild doesn't
+  /// ask again.
+  String? _spriteGrowthKey;
+
+  /// "Create missing expressions while chatting": when the latest finished
+  /// reply uses an expression its persona has no sprite for, queue it.
+  void _growSpritesForLatestReply({
+    required ChatProvider chatProvider,
+    required SettingsProvider settingsProvider,
+  }) {
+    if (!settingsProvider.settings.spriteAutoGenerate) return;
     final messages = chatProvider.currentMessages;
     ChatMessage? latest;
     for (var i = messages.length - 1; i >= 0; i--) {
@@ -2750,24 +3053,27 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         break;
       }
     }
-    GroupChatParticipant? participant;
-    if (chatProvider.isGroupChat) {
-      if (latest?.participantId == null) return null;
-      for (final p in chatProvider.groupParticipants) {
-        if (p.id == latest!.participantId) {
-          participant = p;
-          break;
-        }
-      }
-      if (participant == null) return null;
-    }
-    final persona = _resolveProfilePersonaForMessage(
+    final expression = latest?.expression;
+    if (latest == null || expression == null) return;
+    final key = '${latest.id}/$expression';
+    if (_spriteGrowthKey == key) return;
+    _spriteGrowthKey = key;
+    final persona = _personaForAssistantMessage(
+      latest,
       chatProvider: chatProvider,
       settingsProvider: settingsProvider,
-      participant: participant,
     );
-    if (persona == null || !persona.hasExpressionSprites) return null;
-    return (persona: persona, expression: latest?.expression);
+    if (persona == null) return;
+    // Queuing updates a notifier the panel listens to; do it after this build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ProSpriteAutoGenerator.request(
+        settingsProvider,
+        persona.id,
+        expression,
+        // The set worn in this chat, not the one worn elsewhere.
+        outfitId: persona.activeOutfit?.id ?? '',
+      );
+    });
   }
 
   SystemPrompt? _resolveEditablePersona({
@@ -3053,7 +3359,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   Future<void> _openBranch(String messageId) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final newId = await context.read<ChatProvider>().branchFromMessage(messageId);
+    final newId =
+        await context.read<ChatProvider>().branchFromMessage(messageId);
     if (newId == null || !mounted) return;
     final replace = widget.onConversationReplaced;
     if (replace != null) {

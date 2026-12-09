@@ -61,6 +61,11 @@ void main() {
   });
 
   group('openAiMaxTokensFields', () {
+    test('zero or less sends no limit at all', () {
+      expect(openAiMaxTokensFields(maxTokens: 0, modelId: 'gpt-5.6'), isEmpty);
+      expect(openAiMaxTokensFields(maxTokens: -1, modelId: 'qwen'), isEmpty);
+    });
+
     test('emits max_completion_tokens for GPT-5', () {
       expect(
         openAiMaxTokensFields(maxTokens: 2048, modelId: 'gpt-5.6'),

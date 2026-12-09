@@ -1480,7 +1480,7 @@ class LMStudioService {
           'previous_response_id': previousResponseId,
         // Generation parameters
         'temperature': settings.temperature,
-        'max_output_tokens': settings.maxTokens,
+        if (settings.maxTokens > 0) 'max_output_tokens': settings.maxTokens,
         'top_p': settings.topP,
         'top_k': settings.topK,
         'min_p': settings.minP,
@@ -2194,7 +2194,7 @@ class LMStudioService {
           'top_k': settings.topK,
           'min_p': settings.minP,
           'repeat_penalty': settings.repeatPenalty,
-          'max_output_tokens': settings.maxTokens,
+          if (settings.maxTokens > 0) 'max_output_tokens': settings.maxTokens,
           if (!omitLoadParams)
             'context_length':
                 settings.loadContextLength ?? settings.contextWindow,
@@ -2360,7 +2360,8 @@ class LMStudioService {
           'min_p': settings.minP,
           'repeat_penalty': settings.repeatPenalty,
           // Omit max_output_tokens for MCP — let model use full context
-          if (!hasMcpIntegrations) 'max_output_tokens': settings.maxTokens,
+          if (!hasMcpIntegrations && settings.maxTokens > 0)
+            'max_output_tokens': settings.maxTokens,
           if (!omitLoadParams)
             'context_length':
                 settings.loadContextLength ?? settings.contextWindow,
@@ -2703,7 +2704,7 @@ class LMStudioService {
         if (settings != null) ...{
           'temperature': settings.temperature,
           'top_p': settings.topP,
-          'max_output_tokens': settings.maxTokens,
+          if (settings.maxTokens > 0) 'max_output_tokens': settings.maxTokens,
         },
       };
 
@@ -3006,7 +3007,8 @@ class LMStudioService {
         'model': settings.selectedModel ?? '',
         'prompt': prompt,
         'temperature': settings.temperature,
-        'max_tokens': maxTokens ?? settings.maxTokens,
+        if ((maxTokens ?? settings.maxTokens) > 0)
+          'max_tokens': maxTokens ?? settings.maxTokens,
         'top_p': settings.topP,
         'repeat_penalty': settings.repeatPenalty,
         'stream': false,

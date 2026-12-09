@@ -1585,6 +1585,22 @@
   "tokenLimits": "TOKEN LIMITS",
   "maxOutputTokens": "Max Output Tokens",
   "maxOutputTokensSubtitle": "How long a single reply can be. Higher = longer answers (and more wait).",
+  "maxTokensOverContextWarning": "More than the {context} context this model can use. Your message and the reply have to fit together, so keep this well below {context}.",
+  "@maxTokensOverContextWarning": {
+    "placeholders": {
+      "context": {
+        "type": "String"
+      }
+    }
+  },
+  "loadedContextDiffers": "LM Studio has this model loaded with {loaded}. Reload it to use this setting.",
+  "@loadedContextDiffers": {
+    "placeholders": {
+      "loaded": {
+        "type": "String"
+      }
+    }
+  },
   "contextWindow": "Context Window",
   "contextWindowSubtitle": "How much of the chat the AI can remember at once. Higher uses more memory.",
   "modelLoadingConfig": "MODEL LOADING CONFIG",
@@ -3102,6 +3118,163 @@
     "placeholders": { "name": { "type": "String" } }
   },
   "personaExpressionsTitle": "Expressions",
+  "appearancePersonaSection": "Persona",
+  "outfitStoryAskShort": "Ask first",
+  "outfitStoryAutoShort": "Automatic",
+  "chatOutfitChanged": "Changed into {name}",
+  "chatOutfitChangedDefault": "Back to the default outfit",
+  "chatOutfitUndo": "Undo",
+  "chatOutfitWants": "{persona} wants a new outfit: {outfit}",
+  "chatOutfitCreate": "Create",
+  "chatOutfitCreating": "Creating {outfit}…",
+  "chatWardrobeTitle": "{name}'s outfits",
+  "appearanceOutfitFromStory": "Outfit changes",
+  "appearanceOutfitFromStorySubtitle": "The character changes clothes when the story calls for it",
+  "outfitStoryOff": "Off",
+  "outfitStoryAsk": "Ask before new ones",
+  "outfitStoryAuto": "Create new ones",
+  "appearanceSendLook": "Show the character its own look",
+  "appearanceSendLookSubtitle": "Shares the persona's picture with the A.I model. Vision models get it when a chat starts and when the outfit changes",
+  "@chatOutfitChanged": {
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "@chatOutfitWants": {
+    "placeholders": { "persona": { "type": "String" }, "outfit": { "type": "String" } }
+  },
+  "@chatOutfitCreating": {
+    "placeholders": { "outfit": { "type": "String" } }
+  },
+  "@chatWardrobeTitle": {
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "spriteGenerateFullBodyOutfitHelp": "Head to feet. Off keeps the framing of the default set.",
+  "personaOutfitExpressions": "Expressions to make",
+  "personaOutfitNeutralOnly": "Only outfit",
+  "personaOutfitSamePoses": "Same poses as the default set",
+  "personaOutfitSamePosesHelp": "Each default expression is redressed. Turn off for new poses in this outfit.",
+  "spriteGenerateFullBody": "Full body",
+  "spriteGenerateFullBodyHelp": "Head to feet. Off frames new pictures like the character's own picture.",
+  "spriteJobsBusy": "Something is already being generated. Wait for it to finish, or stop it first.",
+  "spriteJobsQueued": "Added to the queue. It starts when the current one finishes.",
+  "spriteRegenerateWordsLabel": "Expression and pose",
+  "spriteRegenerateWordsHelp": "Change the words to get a different result for this picture only.",
+  "spriteJobsWaiting": "{count} more waiting",
+  "@spriteJobsWaiting": {"placeholders": {"count": {"type": "int"}}},
+  "spriteJobsScene": "Generating scene…",
+  "spriteJobsSceneDone": "Scene ready",
+  "personaOutfitsTitle": "Outfits",
+  "personaLookTitle": "Look in chat",
+  "personaExpressionsCountOf": "{have} of {total}",
+  "personaSceneShort": "Picture behind this character's chats",
+  "personaExpressionsAvatarFramingHelp": "Zoom the small chat avatar onto the face",
+  "personaExpressionsAbout": "About expressions",
+  "@personaExpressionsCountOf": {
+    "placeholders": { "have": { "type": "int" }, "total": { "type": "int" } }
+  },
+  "spriteGenerateKeepHead": "Keep the head in place",
+  "spriteGenerateKeepHeadHelp": "Needed for one message avatar framing to fit every expression. Turn off for freer poses and body language.",
+  "spritePromptFreePose": "Face and free pose (editing models)",
+  "spriteJobsStop": "Stop generating",
+  "imageServerInvalidAddress": "This address isn't valid. It should look like http://192.168.1.50:8188",
+  "imageServerUnreachable": "Can't reach a server at this address. Check that it is running and on the same network, or use Find on network.",
+  "imageServerOtherProblem": "Something answered at this address, but not as this kind of image server. Check the backend and the port.",
+  "imageServerFind": "Find on network",
+  "imageServerScanning": "Looking on your network…",
+  "imageServerNoneFound": "No ComfyUI or AUTOMATIC1111 found. Check that it is running and started with --listen, so other devices can reach it.",
+  "imageServerThisComputer": "This computer",
+  "imageServerNeedsLogin": "Needs login",
+  "spriteGenerateSmall": "Smaller, faster images",
+  "spriteGenerateSmallHelp": "About half the time per image, a little less sharp.",
+  "spriteJobsStarted": "Generating in the background. You can keep using the app.",
+  "spriteJobsProgress": "{done} of {total} expressions",
+  "spriteJobsFailed": "{count, plural, =1{1 expression failed} other{{count} expressions failed}}",
+  "@spriteJobsProgress": {
+    "placeholders": { "done": { "type": "int" }, "total": { "type": "int" } }
+  },
+  "@spriteJobsFailed": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "spriteGenerateAppearanceNeeded": "Describe the character's appearance, or start from a picture.",
+  "spriteGenerateAppearanceOptional": "Optional. The picture already shows the look.",
+  "spriteGeneratePoses": "Change the pose too",
+  "spriteGeneratePosesHelp": "Arms and body follow the mood.",
+  "personaOutfitDefault": "Default",
+  "personaOutfitNew": "New outfit",
+  "personaOutfitPicture": "Use a picture of the clothing",
+  "personaOutfitPictureHelp": "The outfit is copied from this picture. Words above are optional.",
+  "personaOutfitPreviewButton": "Preview",
+  "personaOutfitPreviewMaking": "Making a preview…",
+  "personaOutfitPreviewHelp": "Happy with it? Use it, then choose the expressions to make.",
+  "personaOutfitPreviewChange": "What to change (optional)",
+  "personaOutfitPreviewChangeHint": "e.g. longer sleeves, hands on hips",
+  "personaOutfitPreviewUse": "Use this",
+  "personaOutfitPreviewStale": "Tap Regenerate to apply these changes.",
+  "personaOutfitName": "Name",
+  "personaOutfitNameHint": "Evening, Armor, Beach…",
+  "personaOutfitDescription": "Clothing",
+  "personaOutfitDescriptionHint": "an elegant red evening gown",
+  "personaOutfitNeedsPicture": "Add a neutral expression or an avatar first, so there is a character to dress.",
+  "personaOutfitDelete": "Delete outfit",
+  "personaOutfitDeleteConfirm": "Delete the outfit {name} and its expressions?",
+  "spritePromptsTitle": "Expression prompts",
+  "spritePromptsSubtitle": "Instructions used to generate expressions, poses and outfits",
+  "spritePromptsHelp": "The words in curly braces are filled in for each image. A white background is added when Remove background is on. Clear a box to go back to the default.",
+  "spritePromptFace": "Face only (editing models)",
+  "spritePromptPose": "Face and pose (editing models)",
+  "spritePromptPortrait": "From the avatar (editing models)",
+  "spritePromptOutfit": "Outfit (editing models)",
+  "spritePromptOutfitPose": "Outfit with a new pose (editing models)",
+  "spritePromptDescription": "Other models",
+  "teaserSpritesTitle": "Characters that react",
+  "teaserSpritesPoint1": "Generate a full set of expressions and poses from one picture",
+  "teaserSpritesPoint2": "Dress the same character in new outfits",
+  "teaserSpritesPoint3": "Generate a scene behind the chat",
+  "teaserSpritesDemoMsg1": "I got the job!",
+  "teaserSpritesDemoMsg2": "They cancelled our trip.",
+  "teaserSpritesChipExpressions": "Expressions",
+  "teaserSpritesChipOutfits": "Outfits",
+  "teaserSpritesChipScenes": "Scenes",
+  "premiumCharacterSprites": "Character sprites",
+  "premiumCharacterSpritesTagline": "Expressions, outfits and scenes",
+  "premiumCharacterSpritesDescription": "Generate expressions, poses, outfits and scenes for a character from one picture, using your own image server.",
+  "@personaOutfitDeleteConfirm": {
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "personaSceneTitle": "Scene",
+  "personaSceneSubtitle": "Picture behind this character's chats. A wallpaper set for one chat still wins.",
+  "personaSceneChoose": "Choose picture",
+  "personaSceneGenerateTitle": "Generate scene",
+  "personaScenePrompt": "Describe the place",
+  "spriteGenerateFromPicture": "Start from the character's picture",
+  "spriteGenerateFromPictureHelp": "Keeps the same face and outfit across expressions.",
+  "spriteGenerateRemoveBackground": "Remove background",
+  "spriteGeneratePictureIgnored": "Your image server couldn't use the character's picture, so these came from the description only.",
+  "appearanceSpriteAutoGenerate": "Create missing expressions while chatting",
+  "appearanceSpriteAutoGenerateSubtitle": "Pro · After a reply with a new mood, your image server makes that expression",
+  "spritePanelCreating": "Creating {label}…",
+  "characterCardAddExpressionsTitle": "Add expressions?",
+  "characterCardAddExpressionsBody": "{name}'s face can change with the mood of each reply. Import a sprite set or generate one now.",
+  "characterCardAddExpressionsLater": "Not now",
+  "@spritePanelCreating": {
+    "placeholders": { "label": { "type": "String" } }
+  },
+  "@characterCardAddExpressionsBody": {
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "appearanceSpriteSize": "Sprite size",
+  "appearanceSpritePosition": "Sprite position",
+  "spriteSizeSmall": "Small",
+  "spriteSizeMedium": "Medium",
+  "spriteSizeLarge": "Large",
+  "spritePositionLeft": "Left",
+  "spritePositionCenter": "Middle",
+  "spritePositionRight": "Right",
+  "personaExpressionsAvatarFraming": "Message avatar framing",
+  "personaExpressionsNone": "None yet",
+  "personaExpressionsCount": "{count, plural, =1{1 expression} other{{count} expressions}}",
+  "@personaExpressionsCount": {
+    "placeholders": { "count": { "type": "int" } }
+  },
   "personaExpressionsSubtitle": "Character sprites that change with the mood of each reply. Name images after the expression, like joy.png or anger.png, or import a SillyTavern sprite zip.",
   "personaExpressionsImport": "Import sprites",
   "personaExpressionsRemoveAll": "Remove all",
@@ -3304,6 +3477,9 @@
   "teaserGroupDemoReply3": "Both good. Lisbon is cheaper in autumn.",
   "teaserGroupDemoTag": "3 AIs, one chat",
   "newPersonaLabel": "New Persona",
+  "personaReorderTitle": "Reorder personas",
+  "personaReorderHelp": "Drag a persona to change its place on the home screen.",
+  "personaReorderButton": "Reorder",
   "@newPersonaLabel": {"description": "Home persona row: tile that creates a new persona."},
   "fabChatLabel": "Chat",
   "fabGroupLabel": "Group",
@@ -3467,5 +3643,70 @@
   "teaserStorageTitle": "Know what fills your device",
   "teaserStoragePoint1": "See the space used by chats, models, images and files",
   "teaserStoragePoint2": "Clean up leftovers and temporary files in one tap",
-  "teaserStoragePoint3": "Pick exactly what to delete, biggest first"
+  "teaserStoragePoint3": "Pick exactly what to delete, biggest first",
+  "agentMode": "Task",
+  "agentModeEnabled": "Task mode on: the model plans and works step by step",
+  "agentModeDisabled": "Task mode off",
+  "agentTaskTitle": "Task",
+  "agentTasksTitle": "Tasks in this chat",
+  "agentHint": "Describe a task…",
+  "agentWorking": "Working…",
+  "agentFinished": "Finished",
+  "agentStopped": "Stopped",
+  "agentBrowserOpening": "Opening {site}",
+  "@agentBrowserOpening": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "agentBrowserSearching": "Searching for {query}",
+  "@agentBrowserSearching": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "agentBrowserClicking": "Clicking {label}",
+  "@agentBrowserClicking": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "agentBrowserClickingPlain": "Clicking",
+  "agentBrowserTyping": "Typing {text}",
+  "@agentBrowserTyping": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "agentBrowserScrolling": "Scrolling",
+  "agentBrowserReading": "Reading the page",
+  "agentBrowserTakeOver": "You can use the page yourself here, for example to sign in.",
+  "agentBrowserDone": "The task has finished. Close the browser when you are done.",
+  "agentBrowserOpenExternal": "Open in your browser",
+  "agentBrowserSmaller": "Make smaller",
+  "agentBrowserLarger": "Make larger",
+  "agentBrowsedPages": "{count, plural, =1{Browsed 1 page} other{Browsed {count} pages}}",
+  "@agentBrowsedPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "agentBrowsedActions": "{count, plural, =1{1 action} other{{count} actions}}",
+  "@agentBrowsedActions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -336,6 +336,10 @@ class ImagePickerHelper {
     _cachedDocsDir = appDir.path;
   }
 
+  /// Points sync resolution at [dir] without the platform channel.
+  @visibleForTesting
+  static void debugSetDocsDir(String? dir) => _cachedDocsDir = dir;
+
   /// Convert a potentially absolute legacy path to a relative one.
   /// Returns the path unchanged if already relative.
   static String? toRelativePath(String? storedPath) {
