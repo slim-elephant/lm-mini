@@ -2105,6 +2105,8 @@ const _wizardLanguages = <({String code, String name})>[
   (code: 'fr', name: 'Français'),
   (code: 'ru', name: 'Русский'),
   (code: 'zh', name: '中文'),
+  (code: 'da', name: 'Dansk'),
+  (code: 'eo', name: 'Esperanto'),
 ];
 
 String _wizardLanguageName(String code) {

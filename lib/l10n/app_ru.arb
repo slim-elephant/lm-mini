@@ -1060,6 +1060,8 @@
   "streamingPhaseWriting": "Пишу ответ",
   "streamingPhaseSearching": "Поиск",
   "streamingPhaseUsingTools": "Использование инструментов",
+  "streamingPhaseReadingPicture": "Чтение изображения",
+  "streamingPhaseDownloadingVisionFile": "Загрузка файла зрения",
   "streamingPhaseConnecting": "Подключение к {provider}…",
   "networkOfflineTitle": "Нет подключения к сети",
   "networkOfflineBody": "Подключитесь к Wi-Fi или мобильному интернету и попробуйте снова.",

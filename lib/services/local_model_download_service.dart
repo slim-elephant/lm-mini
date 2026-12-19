@@ -292,13 +292,40 @@ class LocalModelDownloadService extends ChangeNotifier {
     return base;
   }
 
+  /// For tests: pretend the engine is (or is not) CPU-only.
+  @visibleForTesting
+  static bool? debugCpuOnlyEngine;
+
+  /// fllama has a GPU backend on Apple devices only; on Android the vision
+  /// encoder runs on the CPU.
+  static bool get cpuOnlyEngine => debugCpuOnlyEngine ?? Platform.isAndroid;
+
+  /// The vision file this device should use for [spec], and where it is
+  /// published: the CPU-friendly one on a CPU-only phone when the catalog
+  /// names one, otherwise the file beside the model. Null without vision.
+  static ({String repo, String file})? visionFileFor(LocalModelSpec spec) {
+    final published = spec.mmprojHfFile;
+    if (published == null || published.isEmpty) return null;
+    if (cpuOnlyEngine) {
+      final cpu = LocalModelCatalog.cpuVisionFiles[spec.id];
+      if (cpu != null) return (repo: cpu.repo, file: cpu.file);
+    }
+    return (repo: spec.hfRepo, file: published);
+  }
+
+  /// Longest photo edge [spec] should be given on this device, or null
+  /// when the usual limit is enough.
+  static int? visionMaxImageEdgeFor(LocalModelSpec spec) => cpuOnlyEngine
+      ? LocalModelCatalog.cpuVisionFiles[spec.id]?.maxImageEdge
+      : null;
+
   /// Path to the multimodal projector next to a GGUF, or null when the
   /// spec has no [LocalModelSpec.mmprojHfFile] / file is missing.
   Future<String?> mmprojPathFor(LocalModelSpec spec) async {
-    final name = spec.mmprojHfFile;
-    if (name == null || name.isEmpty) return null;
+    final vision = visionFileFor(spec);
+    if (vision == null) return null;
     final root = await modelsRoot();
-    final path = p.join(root.path, spec.diskSlug, name);
+    final path = p.join(root.path, spec.diskSlug, vision.file);
     if (await File(path).exists()) return path;
     return null;
   }
@@ -306,15 +333,16 @@ class LocalModelDownloadService extends ChangeNotifier {
   /// Ensure the mmproj companion is on disk for vision-capable GGUF models.
   /// No-op when the spec has no mmproj or it's already downloaded.
   Future<String?> ensureMmproj(LocalModelSpec spec) async {
-    final name = spec.mmprojHfFile;
-    if (name == null || name.isEmpty) return null;
+    final vision = visionFileFor(spec);
+    if (vision == null) return null;
     final existing = await mmprojPathFor(spec);
     if (existing != null) return existing;
 
+    final name = vision.file;
     final root = await modelsRoot();
     final dest = File(p.join(root.path, spec.diskSlug, name));
     await dest.parent.create(recursive: true);
-    final url = _hfResolveUrl(spec.hfRepo, name);
+    final url = _hfResolveUrl(vision.repo, name);
     final jobId = '${spec.id}__mmproj';
     final ok = await ModelDownloadService.instance.runSingleFile(
       id: jobId,
@@ -329,7 +357,25 @@ class LocalModelDownloadService extends ChangeNotifier {
     if (Platform.isIOS || Platform.isMacOS) {
       await _excludeFromBackup(dest.path);
     }
+    await _removeOtherVisionFiles(dest);
     return dest.path;
+  }
+
+  /// Deletes vision files in [keep]'s folder other than [keep]: a phone
+  /// that moved to the CPU-friendly file still holds the old one, several
+  /// hundred MB it will never load again.
+  Future<void> _removeOtherVisionFiles(File keep) async {
+    try {
+      await for (final entity in keep.parent.list()) {
+        if (entity is! File || entity.path == keep.path) continue;
+        final name = p.basename(entity.path).toLowerCase();
+        if (name.contains('mmproj') && name.endsWith('.gguf')) {
+          await entity.delete();
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('🧩 old vision file not removed: $e');
+    }
   }
 
   /// Start a download. Returns immediately; listeners are notified as
@@ -768,9 +814,8 @@ class LocalModelDownloadService extends ChangeNotifier {
   }
 
   /// Count of user-imported models tracked by this service.
-  int get importedModelCount => _entries.values
-      .where((e) => e.spec.isImported)
-      .length;
+  int get importedModelCount =>
+      _entries.values.where((e) => e.spec.isImported).length;
 
   /// Import an MLX model folder (config.json + *.safetensors) from device
   /// storage. Copies only MLX-native files (same filter as HF MLX downloads).
@@ -874,7 +919,8 @@ class LocalModelDownloadService extends ChangeNotifier {
     final top = File(p.join(dir.path, 'config.json'));
     if (await top.exists()) return top.readAsString();
     await for (final entity in dir.list(recursive: true, followLinks: false)) {
-      if (entity is File && p.basename(entity.path).toLowerCase() == 'config.json') {
+      if (entity is File &&
+          p.basename(entity.path).toLowerCase() == 'config.json') {
         return entity.readAsString();
       }
     }
@@ -905,7 +951,8 @@ class LocalModelDownloadService extends ChangeNotifier {
     final sourceRoot = p.normalize(source.absolute.path);
     var totalBytes = 0;
 
-    await for (final entity in source.list(recursive: true, followLinks: false)) {
+    await for (final entity
+        in source.list(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
       final rel = p.relative(entity.path, from: sourceRoot);
       if (!_shouldIncludeMlxRelativePath(rel)) continue;

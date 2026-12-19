@@ -1060,6 +1060,8 @@
   "streamingPhaseWriting": "Escribiendo respuesta",
   "streamingPhaseSearching": "Buscando",
   "streamingPhaseUsingTools": "Usando herramientas",
+  "streamingPhaseReadingPicture": "Leyendo la imagen",
+  "streamingPhaseDownloadingVisionFile": "Descargando el archivo de visión",
   "streamingPhaseConnecting": "Conectando con {provider}…",
   "networkOfflineTitle": "Estás sin conexión",
   "networkOfflineBody": "Conéctate a una red Wi-Fi o a datos móviles e inténtalo de nuevo.",

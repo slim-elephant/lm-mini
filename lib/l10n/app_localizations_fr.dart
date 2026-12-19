@@ -3908,6 +3908,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get streamingPhaseUsingTools => 'Utilisation des outils';
 
   @override
+  String get streamingPhaseReadingPicture => 'Lecture de l\'image';
+
+  @override
+  String get streamingPhaseDownloadingVisionFile =>
+      'Téléchargement du fichier de vision';
+
+  @override
   String streamingPhaseConnecting(String provider) {
     return 'Connexion à $provider…';
   }

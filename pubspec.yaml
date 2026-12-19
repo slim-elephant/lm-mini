@@ -3,7 +3,7 @@ description: "A companion app for LM Studio, Ollama and oMLX that lets you chat 
 
 publish_to: 'none'
 
-version: 1.10.16+185
+version: 1.11.1+188
 
 environment:
   sdk: '>=3.6.0 <4.0.0'
@@ -24,6 +24,8 @@ dependencies:
   flutter_secure_storage: 9.2.4
   sqflite: ^2.3.0
   path: ^1.8.3
+  # Native strings for the one libc call in lib/utils/fllama_media_marker.dart.
+  ffi: ^2.1.3
   json_annotation: ^4.8.1
   provider: ^6.1.1
   flutter_slidable: ^3.0.1

@@ -3844,6 +3844,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get streamingPhaseUsingTools => 'Using tools';
 
   @override
+  String get streamingPhaseReadingPicture => 'Reading picture';
+
+  @override
+  String get streamingPhaseDownloadingVisionFile => 'Downloading vision file';
+
+  @override
   String streamingPhaseConnecting(String provider) {
     return 'Connecting to $provider…';
   }

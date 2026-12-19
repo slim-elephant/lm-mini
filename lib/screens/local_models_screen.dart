@@ -296,8 +296,13 @@ class _LocalModelsScreenState extends State<LocalModelsScreen> {
           ));
         }
 
+        // Everything not already shown above. Asking only for "no saved
+        // entry" lost a model whose download was cut off by the app being
+        // closed: its entry stays, marked not downloaded, and it was in
+        // neither list.
+        final shownIds = {for (final m in models) m.id};
         final catalog = LocalModelCatalog.entries
-            .where((s) => _downloads.entryById(s.id) == null)
+            .where((s) => !shownIds.contains(s.id))
             .where(passEngine)
             .where(passDesktopCatalog)
             .toList()

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:lm_mini_premium/lm_mini_premium.dart';
@@ -221,7 +222,7 @@ class _GetStartedSetupDialogState extends State<_GetStartedSetupDialog> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'No model is set up yet. Download one sized for this Mac, or connect LM Studio.',
+                        'No model is set up yet. Download one sized for this ${Platform.isMacOS ? 'Mac' : Platform.isAndroid || Platform.isIOS ? 'phone' : 'computer'}, or connect LM Studio.',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onSurface.withValues(alpha: 0.62),
                           height: 1.35,

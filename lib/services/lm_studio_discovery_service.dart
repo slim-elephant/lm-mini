@@ -184,6 +184,7 @@ class LmStudioDiscoveryService {
         // The sweep of the whole network runs off the UI thread; only the
         // few addresses that answer are looked at here.
         final probes = <Future<void>>[];
+        final gate = ProbeGate();
         await for (final open in sweepOpenPorts(
           prefix: prefix,
           ports: ports,
@@ -191,7 +192,10 @@ class LmStudioDiscoveryService {
           timeout: socketTimeout,
           concurrency: concurrency,
         )) {
-          probes.add(() async {
+          // Every address answering means a network that accepts anything:
+          // stop the sweep, there is no real server to find this way.
+          if (gate.isFull) break;
+          probes.add(gate.run(() async {
             final candidate = await _probeHostPort(
               host: open.host,
               port: open.port,
@@ -204,7 +208,7 @@ class LmStudioDiscoveryService {
               resolveHostname(open.host, thisMachine: false);
               emit();
             }
-          }());
+          }));
         }
         await Future.wait(probes);
         emit();

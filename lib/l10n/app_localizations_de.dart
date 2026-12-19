@@ -3898,6 +3898,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get streamingPhaseUsingTools => 'Nutze Werkzeuge';
 
   @override
+  String get streamingPhaseReadingPicture => 'Bild wird gelesen';
+
+  @override
+  String get streamingPhaseDownloadingVisionFile =>
+      'Vision-Datei wird heruntergeladen';
+
+  @override
   String streamingPhaseConnecting(String provider) {
     return 'Verbinde mit $provider…';
   }

@@ -75,8 +75,18 @@ class ToolSupportResolver {
       return false;
     }
 
+    // The model list belongs to the server that was used last. With an
+    // on-device model active it is stale, and `selectedModel` may still hold
+    // that server's model: a server model without tools then hid every tool
+    // chip for an on-device model that has them.
+    final kind = settings.activeProviderKind;
+    final onDevice = kind == 'onDeviceGguf' ||
+        kind == 'onDeviceMlx' ||
+        kind == 'appleIntelligence';
+
     final selectedId = settings.selectedModel;
-    if (availableModels != null &&
+    if (!onDevice &&
+        availableModels != null &&
         selectedId != null &&
         selectedId.trim().isNotEmpty) {
       final selectedLower = selectedId.toLowerCase();

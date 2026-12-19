@@ -126,7 +126,7 @@ class _PersonaSpritesScreenState extends State<PersonaSpritesScreen> {
   Future<void> _pickScene(SystemPrompt persona) async {
     final picked = await FilePicker.platform.pickFiles(
       type: FileType.image,
-      withData: true,
+      withData: false,
     );
     final file = picked?.files.firstOrNull;
     if (file == null) return;
@@ -195,7 +195,7 @@ class _PersonaSpritesScreenState extends State<PersonaSpritesScreen> {
     if (persona == null) return;
     final picked = await FilePicker.platform.pickFiles(
       type: FileType.image,
-      withData: true,
+      withData: false,
     );
     final file = picked?.files.firstOrNull;
     if (file == null) return;

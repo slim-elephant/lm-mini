@@ -17,6 +17,19 @@ import 'on_device_fllama_endpoint.dart';
 import 'on_device_mlx_endpoint.dart';
 import 'on_device_moe_stream_endpoint.dart';
 
+/// Where an on-device reply is before its first word, for the status line.
+enum OnDeviceStage {
+  /// The model's vision file was missing and is being downloaded.
+  downloadingVisionFile,
+
+  /// The model is in memory; the prompt is being read.
+  readingPrompt,
+
+  /// The model is in memory; the picture is being read (the slow part of a
+  /// photo message on a phone).
+  readingPicture,
+}
+
 /// High-level facade that turns the per-chat message list into a stream of
 /// content deltas from whichever on-device engine matches the user's
 /// `activeProviderKind` + `selectedLocalModelId`.
@@ -80,6 +93,7 @@ class OnDeviceLLMService {
     String? systemPrompt,
     String? memoryContext,
     List<String>? imageUrls,
+    void Function(OnDeviceStage stage)? onStage,
   }) {
     // Ensure persisted download entries are loaded before we look up paths.
     // Without this, a first chat turn right after install can fail even though
@@ -93,6 +107,7 @@ class OnDeviceLLMService {
         systemPrompt: systemPrompt,
         memoryContext: memoryContext,
         imageUrls: imageUrls,
+        onStage: onStage,
       ),
     );
   }
@@ -104,6 +119,7 @@ class OnDeviceLLMService {
     String? systemPrompt,
     String? memoryContext,
     List<String>? imageUrls,
+    void Function(OnDeviceStage stage)? onStage,
   }) async* {
     final spec = specForSettings(settings);
     if (spec == null) {
@@ -148,7 +164,13 @@ class OnDeviceLLMService {
         files: m.fileAttachments,
         maxChars: attachBudget,
       );
-      msgs.add((role: m.role, content: rebuilt));
+      msgs.add((
+        role: m.role,
+        content: OnDeviceAttachments.neverEmpty(
+          rebuilt,
+          hadImages: m.imageUrls?.isNotEmpty ?? false,
+        ),
+      ));
     }
 
     var finalUser = userMessage;
@@ -190,8 +212,8 @@ class OnDeviceLLMService {
     final hasImages = imageUrls != null && imageUrls.isNotEmpty;
     if (hasImages && !spec.supportsVision) {
       throw StateError(
-        '"${spec.displayName}" does not support images. Switch to a vision '
-        'on-device model (for example Gemma 3) or remove the image.',
+        '"${spec.displayName}" can\'t read pictures. Pick a vision model in '
+        'On-Device Models (for example LFM 2.5 VL), or remove the picture.',
       );
     }
 
@@ -229,18 +251,27 @@ class OnDeviceLLMService {
       );
     } else {
       String? mmprojPath;
-      if (hasImages || spec.supportsVision) {
+      final downloads = LocalModelDownloadService.instance;
+      if (hasImages) {
+        // Normally fetched with the model. When it is missing (or this
+        // phone needs a different one) this is a download of several
+        // hundred MB: say so instead of "Loading".
         try {
-          mmprojPath =
-              await LocalModelDownloadService.instance.ensureMmproj(spec);
-        } catch (e) {
-          if (hasImages) {
-            throw StateError(
-              'Vision projector missing for "${spec.displayName}". '
-              'Re-download the model from On-Device Models. ($e)',
-            );
+          if (await downloads.mmprojPathFor(spec) == null) {
+            onStage?.call(OnDeviceStage.downloadingVisionFile);
           }
+          mmprojPath = await downloads.ensureMmproj(spec);
+        } catch (e) {
+          throw StateError(
+            'The vision file of "${spec.displayName}" could not be '
+            'downloaded. Check the connection and send the picture again. '
+            '($e)',
+          );
         }
+      } else if (spec.supportsVision) {
+        // Text only: use the vision file when it is already here, so a
+        // later photo needs no reload, but never download one for text.
+        mmprojPath = await downloads.mmprojPathFor(spec);
       }
 
       // fllama expects images as <img src="data:..."> inside the user text.
@@ -267,6 +298,11 @@ class OnDeviceLLMService {
             settings.repeatPenalty > 0 ? settings.repeatPenalty : 1.1,
         frequencyPenalty: settings.frequencyPenalty,
         thinking: settings.isReasoningEnabled,
+        onModelReady: onStage == null
+            ? null
+            : () => onStage(hasImages
+                ? OnDeviceStage.readingPicture
+                : OnDeviceStage.readingPrompt),
       );
     }
     yield* _guardAgainstRepetition(raw);

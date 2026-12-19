@@ -63,7 +63,10 @@ class FilePickerHelper {
         type: FileType.custom,
         allowedExtensions: extensions,
         allowMultiple: true,
-        withData: true,
+        // Path only: with the bytes too, Android copies the whole file
+        // across the platform channel and a large one ends the app (out
+        // of memory in StandardMessageCodec).
+        withData: false,
       );
 
       if (result == null || result.files.isEmpty) return const [];

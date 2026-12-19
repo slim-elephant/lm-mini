@@ -7,6 +7,12 @@ abstract final class StreamingPhase {
   static const searching = 'Searching';
   static const usingTools = 'Using tools';
 
+  /// On-device vision: the model is loaded and is reading the photo.
+  static const readingPicture = 'Reading picture';
+
+  /// On-device vision: the model's vision file is being fetched first.
+  static const downloadingVisionFile = 'Downloading vision file';
+
   /// "Connecting to LM Studio…" (network preflight). Not MCP.
   static bool isConnecting(String? status) {
     if (status == null) return false;
@@ -40,6 +46,8 @@ abstract final class StreamingPhase {
       // line after "Processing prompt" when the end event arrived late.
       return null;
     }
+    if (s.contains('reading picture')) return readingPicture;
+    if (s.contains('downloading vision file')) return downloadingVisionFile;
     if (s.contains('loading model') ||
         (s.contains('loading ') && s.contains('...'))) {
       return loadingModel;

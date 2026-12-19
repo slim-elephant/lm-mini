@@ -3885,6 +3885,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get streamingPhaseUsingTools => 'Использование инструментов';
 
   @override
+  String get streamingPhaseReadingPicture => 'Чтение изображения';
+
+  @override
+  String get streamingPhaseDownloadingVisionFile => 'Загрузка файла зрения';
+
+  @override
   String streamingPhaseConnecting(String provider) {
     return 'Подключение к $provider…';
   }

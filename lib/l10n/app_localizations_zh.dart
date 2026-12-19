@@ -3700,6 +3700,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get streamingPhaseUsingTools => '正在使用工具';
 
   @override
+  String get streamingPhaseReadingPicture => '正在读取图片';
+
+  @override
+  String get streamingPhaseDownloadingVisionFile => '正在下载视觉文件';
+
+  @override
   String streamingPhaseConnecting(String provider) {
     return '正在连接 $provider…';
   }

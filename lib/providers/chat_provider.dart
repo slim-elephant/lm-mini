@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:lm_mini_premium/lm_mini_premium.dart';
 import '../l10n/app_localizations.dart';
 import '../models/group_chat_participant.dart';
+import '../utils/fllama_media_marker.dart';
 import '../utils/server_busy_error.dart';
 import '../utils/unknown_tool_error.dart';
 import '../utils/lm_studio_session.dart';
@@ -62,6 +63,7 @@ import '../services/network_status_service.dart';
 import '../services/mcp_http_client.dart';
 import '../services/tool_support_resolver.dart';
 import '../desktop/inference/local_inference_engine.dart';
+import '../services/local_model_download_service.dart';
 import '../services/on_device_llm_service.dart';
 import '../services/persona_memory_service.dart';
 import '../services/persona_analytics_service.dart';
@@ -3976,7 +3978,19 @@ class ChatProvider with ChangeNotifier {
     if (!_shouldResizeImagesForPhysicalBatch(settings)) return imageUrls;
     _setStreamingStatus('Preparing image…');
     notifyListeners();
-    final shrunk = await ChatImageCompress.shrinkUrlsToPhysicalBatch(imageUrls);
+    // An on-device model whose vision encoder runs on the phone's CPU gets
+    // a smaller photo still: minutes of waiting otherwise.
+    int? maxEdge;
+    if (settings.activeProviderKind == 'onDeviceGguf') {
+      final spec = OnDeviceLLMService.instance.specForSettings(settings);
+      if (spec != null) {
+        maxEdge = LocalModelDownloadService.visionMaxImageEdgeFor(spec);
+      }
+    }
+    final shrunk = await ChatImageCompress.shrinkUrlsToPhysicalBatch(
+      imageUrls,
+      maxEdge: maxEdge,
+    );
     return shrunk ?? imageUrls;
   }
 
@@ -8416,6 +8430,14 @@ class ChatProvider with ChangeNotifier {
     _sendMessageOriginId = null;
     _setStreamingStatus('Cancelled');
 
+    // Take the Live Activity down now. The send's own cleanup also ends it,
+    // but only once its stream has finished, and an on-device model that is
+    // still loading can take a long time to notice the stop. A picture job
+    // keeps its own banner.
+    if (_liveActivityService.kind != kLiveActivityKindImage) {
+      _endLiveActivity(force: true);
+    }
+
     // Tell the on-device engine to stop too (no-op if nothing is running).
     OnDeviceLLMService.instance.cancelActive();
     AppleIntelligenceEndpoint.cancelActive();
@@ -8508,6 +8530,20 @@ class ChatProvider with ChangeNotifier {
         memoryContext: memoryContext,
         imageUrls: imageUrls,
         sessionKey: originConversationId,
+        onStage: (stage) {
+          // Only before the first word; a late event must not go back.
+          if (!firstDelta || _shouldCancelGeneration) return;
+          if (_currentConversation?.id != originConversationId) return;
+          switch (stage) {
+            case OnDeviceStage.downloadingVisionFile:
+              _setStreamingStatus('Downloading vision file…');
+            case OnDeviceStage.readingPicture:
+              _setStreamingStatus('Reading picture…');
+            case OnDeviceStage.readingPrompt:
+              _setStreamingStatus('Processing prompt...');
+          }
+          notifyListeners();
+        },
       )) {
         if (_shouldCancelGeneration) {
           OnDeviceLLMService.instance.cancelActive();
@@ -8542,6 +8578,17 @@ class ChatProvider with ChangeNotifier {
       // Finalise — promote the temp message to a saved one.
       await _stopPartialSaveTimer();
       final rawText = buffer.toString();
+      // Stopped before the first word (for example while the model was
+      // still loading): there is no reply to keep. Saving the "no output"
+      // line here made a stopped photo message look like a broken model.
+      if (rawText.trim().isEmpty &&
+          (_shouldCancelGeneration ||
+              _currentConversation?.id != originConversationId)) {
+        _currentMessages.removeWhere((m) => m.id == tempMessageId);
+        if (_streamingStatus != 'Cancelled') _setStreamingStatus(null);
+        notifyListeners();
+        return;
+      }
       final assembled = _assistantContentWithImagePrompt(
         message: rawText,
         reasoning: null,
@@ -8581,9 +8628,7 @@ class ChatProvider with ChangeNotifier {
       final isApple = settings.activeProviderKind == 'appleIntelligence';
       final errorMessage = ChatMessage(
         id: _uid(),
-        content: isApple && e is StateError
-            ? e.message
-            : 'On-device inference failed: $e',
+        content: _onDeviceErrorText(e, isApple: isApple),
         role: 'assistant',
         timestamp: DateTime.now(),
       );
@@ -8597,6 +8642,15 @@ class ChatProvider with ChangeNotifier {
       _setStreamingStatus(null);
       notifyListeners();
     }
+  }
+
+  /// The chat line for a failed on-device reply. Errors raised by the app
+  /// itself are already sentences for the user; anything else keeps its
+  /// technical text behind a plain lead-in.
+  static String _onDeviceErrorText(Object e, {required bool isApple}) {
+    if (e is OnDeviceEngineError) return e.message;
+    if (e is StateError) return e.message;
+    return 'On-device inference failed: $e';
   }
 
   /// Ask the loaded model to summarize this chat, store the summary, and

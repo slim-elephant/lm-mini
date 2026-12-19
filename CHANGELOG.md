@@ -2,6 +2,48 @@
 
 All notable changes to LM Mini will be documented in this file.
 
+## [Unreleased]
+
+- New interface languages: Danish and Esperanto (Settings → Language). Both are first translations and are being proofread
+- Fixes the Live Activity staying on screen after stopping a reply from an on-device model
+- Fixes the tool buttons (Pro Search, Sandbox and others) missing in a chat with an on-device model when the server used before it had a model without tools
+
+## [1.11.1] - 2026-12-18
+
+**Connecting to a computer**
+
+- Fixes an address typed without "http://" (for example 192.168.1.20) never connecting from the first setup screens
+- When a computer can't be reached, the app now says why in plain words and what to do, instead of showing a technical error. On a phone it also offers to use a model on the phone instead
+- The first setup no longer suggests "localhost" as the computer's address on a phone
+- Fixes "Connecting…" staying on screen with no way to close it when a second message appeared while the app was checking the server. It now has a Cancel button
+- Fixes the model list loading forever when something at the address accepts the connection but never answers
+- Searching the network stays smooth on networks where every address answers (some office and guest Wi‑Fi)
+
+## [1.11.0] - 2026-12-12
+
+**Task mode**
+
+- Task mode: give the model a whole job instead of one question. Turn on the Task chip next to the message box (tools must be on) and it writes a plan, then works through it step by step while you watch
+- Task mode browses the web in a floating window you can resize or take over yourself, for example to sign in
+- Task mode hands back finished files: a spreadsheet (.xlsx) or a PDF document, shown in the chat as a card you can open or share
+- Photos now work with on-device vision models (Ministral 3, LFM 2.5 VL, Qwen 3.5, Gemma 4 E4B); see 1.10.17 for the full list of fixes
+- The app opens faster: home-screen widget setup and first-launch sign-in no longer hold back the first screen
+- Sending a photo no longer freezes the screen while the picture is being resized
+- Fixes a crash when attaching a very large file
+
+## [1.10.17] - 2026-12-12
+
+**Photos with on-device models**
+
+- Fixes photos sent to an on-device vision model (Ministral 3, LFM 2.5 VL, Qwen 3.5 4B and larger, Gemma 4 E4B) failing every time with "Failed to format input: Failed to tokenize prompt"
+- Fixes every later message in a chat coming back as "(no output — the model returned nothing)" after a photo was sent without any text
+- Stopping a reply while the model is still loading no longer leaves "(no output — the model returned nothing)" in the chat
+- When the on-device engine fails, the chat says what went wrong in plain words instead of showing the engine's own error as if the model had written it
+- A photo message now shows "Reading picture" once the model is loaded, instead of staying on "Loading model"
+- Fixes a model disappearing from On-Device Models when its download was interrupted by the app being closed
+- Android: photos are read far faster by Ministral 3 and Qwen 3.5. These models now use a vision file made for phones (downloaded automatically the first time a photo is sent) and get a smaller picture
+- Android: a vision model that fits the phone for text but not together with its vision file now answers text messages instead of being refused, and says so clearly when a photo is sent
+
 ## [1.10.16] - 2026-12-09
 
 **Task mode and Android stability**

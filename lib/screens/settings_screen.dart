@@ -4391,6 +4391,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return 'Русский';
       case 'zh':
         return '中文';
+      case 'da':
+        return 'Dansk';
+      case 'eo':
+        return 'Esperanto';
       default:
         return 'System Default';
     }
@@ -4407,7 +4411,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       dialogMaxWidth: 420,
       builder: (context) {
         return SafeArea(
-          child: Column(
+          child: SingleChildScrollView(
+              child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
@@ -4432,9 +4437,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   null, currentLocale),
               _buildLanguageOption(
                   context, settingsProvider, 'zh', '中文', null, currentLocale),
+              _buildLanguageOption(
+                  context, settingsProvider, 'da', 'Dansk', null, currentLocale),
+              _buildLanguageOption(context, settingsProvider, 'eo',
+                  'Esperanto', null, currentLocale),
               const SizedBox(height: 8),
             ],
-          ),
+          )),
         );
       },
     );
@@ -4483,6 +4492,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return '🇷🇺';
       case 'zh':
         return '🇨🇳';
+      case 'da':
+        return '🇩🇰';
+      case 'eo':
+        return '💚';
       default:
         return '🌐';
     }

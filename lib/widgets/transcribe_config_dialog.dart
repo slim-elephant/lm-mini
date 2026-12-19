@@ -102,7 +102,7 @@ class _TranscribeConfigDialogState extends State<TranscribeConfigDialog> {
       // that throw `unknown_path`.
       result = await FilePicker.platform.pickFiles(
         type: FileType.audio,
-        withData: true,
+        withData: false,
       );
     } on PlatformException catch (e) {
       debugPrint('⚠️ File picker: $e');

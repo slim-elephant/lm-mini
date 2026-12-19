@@ -4,6 +4,7 @@ import 'widgets/agent_browser_window.dart';
 import 'widgets/sprite_job_pill.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'utils/esperanto_fallback_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -76,7 +77,20 @@ bool firebaseInitialized = false;
 // Global deep link service instance
 final deepLinkService = DeepLinkService();
 
+/// Runs one startup step and logs how long it kept the first screen
+/// waiting. Everything awaited before `runApp` is time on the splash.
+Future<T> _startupStep<T>(String name, Future<T> Function() step) async {
+  final watch = Stopwatch()..start();
+  try {
+    return await step();
+  } finally {
+    final ms = watch.elapsedMilliseconds;
+    if (ms >= 100) debugPrint('⏱ startup: $name took $ms ms');
+  }
+}
+
 void main() async {
+  final startupWatch = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
   WatchBridge.install();
   ImagePickerHelper.useSystemPhotoPicker();
@@ -108,27 +122,40 @@ void main() async {
 
   // HomeWidget is iOS/Android only — skip on macOS/desktop.
   if (Platform.isIOS || Platform.isAndroid) {
-    await WidgetDataService.initialize();
-    await WidgetDataService.syncPremiumStatus();
-    unawaited(NewsWidgetService.instance.refreshIfPossible());
+    // Home-screen widgets are not part of the first screen: set them up
+    // without holding it back (this was 1.5 to 2 seconds of splash).
+    unawaited(() async {
+      try {
+        await _startupStep('widget init', WidgetDataService.initialize);
+        await _startupStep(
+            'widget premium', WidgetDataService.syncPremiumStatus);
+        await NewsWidgetService.instance.refreshIfPossible();
+      } catch (e) {
+        debugPrint('⚠️ widget setup failed: $e');
+      }
+    }());
   }
 
   // Initialize deep link service
-  await deepLinkService.initialize();
+  await _startupStep('deep links', deepLinkService.initialize);
 
   // Track first-use date for milestone nudges
-  await SupportNudgeService().ensureFirstUseTracked();
+  await _startupStep(
+      'first use', () => SupportNudgeService().ensureFirstUseTracked());
 
   // Cache docs directory for synchronous image path resolution
-  await ImagePickerHelper.cacheDocsDir();
-  await AppLockService.instance.load();
+  await _startupStep('docs dir', ImagePickerHelper.cacheDocsDir);
+  await _startupStep('app lock', AppLockService.instance.load);
 
   // Try to initialize Firebase, but don't block the app if it fails
   try {
     // Check if Firebase is already initialized (e.g., after hot restart)
     if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
+      await _startupStep(
+        'firebase',
+        () => Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        ),
       );
     }
     firebaseInitialized = true;
@@ -152,8 +179,24 @@ void main() async {
     try {
       final auth = FirebaseAuth.instance;
       if (auth.currentUser == null) {
-        final cred = await auth.signInAnonymously();
-        debugPrint('🔑 Anonymous auth: ${cred.user?.uid}');
+        // A network call, on first launch only. It gets a moment so a
+        // normal connection has the account ready for the first screen;
+        // on a slow or blocked one it finishes in the background instead
+        // of leaving the app on its splash until the request times out.
+        final signIn = auth.signInAnonymously();
+        unawaited(signIn.then<void>(
+          (cred) => debugPrint('🔑 Anonymous auth: ${cred.user?.uid}'),
+          onError: (Object e) =>
+              debugPrint('⚠️ Anonymous auth failed (non-blocking): $e'),
+        ));
+        await _startupStep(
+          'anonymous sign-in',
+          () => signIn.then<void>((_) {}, onError: (_) {}).timeout(
+                const Duration(milliseconds: 1500),
+                onTimeout: () => debugPrint(
+                    '🔑 Anonymous auth still running; starting without it'),
+              ),
+        );
       } else {
         debugPrint('🔑 Existing user: ${auth.currentUser?.uid}');
       }
@@ -177,6 +220,7 @@ void main() async {
     }
   }
 
+  debugPrint('⏱ startup: runApp after ${startupWatch.elapsedMilliseconds} ms');
   runApp(const MyApp());
 
   // Initialize premium services in the background (non-blocking).
@@ -327,7 +371,10 @@ class MyApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             // Apple Pencil long-press selects text; finger/mouse scroll lists.
             scrollBehavior: const AppScrollBehavior(),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: const [
+              ...AppLocalizations.localizationsDelegates,
+              ...esperantoFallbackDelegates,
+            ],
             supportedLocales: AppLocalizations.supportedLocales,
             locale: settingsProvider.settings.locale != null
                 ? Locale(settingsProvider.settings.locale!)

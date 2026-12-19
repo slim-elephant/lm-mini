@@ -116,7 +116,8 @@ String? ggufFileProblem(String path, {int minBytes = 1024 * 1024}) {
       // F
       return 'not a GGUF model';
     }
-    final version = head[4] | (head[5] << 8) | (head[6] << 16) | (head[7] << 24);
+    final version =
+        head[4] | (head[5] << 8) | (head[6] << 16) | (head[7] << 24);
     if (version < 1 || version > 100) return 'not a GGUF model';
     return null;
   } catch (e) {
@@ -218,4 +219,40 @@ class SpeechEngineGate {
       }
     }();
   }
+}
+
+/// Whether a GGUF model and its vision file can be loaded on a phone.
+enum OnDeviceMemoryFit {
+  /// Load everything asked for.
+  fits,
+
+  /// The model fits, the vision file on top of it does not, and this
+  /// message has no picture: load the model alone.
+  textOnly,
+
+  /// As [textOnly], but this message has a picture.
+  noRoomForPictures,
+
+  /// The model alone is too big.
+  tooBig,
+}
+
+/// A model that doesn't fit makes llama.cpp's failed-load cleanup end the
+/// app, so files past 45% of the phone's RAM are refused before loading.
+/// [ramGb] of 0 means the RAM is unknown: nothing is refused.
+OnDeviceMemoryFit onDeviceMemoryFit({
+  required double ramGb,
+  required int modelBytes,
+  required int visionBytes,
+  required bool hasImages,
+}) {
+  if (ramGb <= 0) return OnDeviceMemoryFit.fits;
+  final budget = ramGb * 1e9 * 0.45;
+  if (modelBytes > budget) return OnDeviceMemoryFit.tooBig;
+  if (visionBytes > 0 && modelBytes + visionBytes > budget) {
+    return hasImages
+        ? OnDeviceMemoryFit.noRoomForPictures
+        : OnDeviceMemoryFit.textOnly;
+  }
+  return OnDeviceMemoryFit.fits;
 }

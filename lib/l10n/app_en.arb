@@ -1692,6 +1692,8 @@
   "streamingPhaseWriting": "Writing response",
   "streamingPhaseSearching": "Searching",
   "streamingPhaseUsingTools": "Using tools",
+  "streamingPhaseReadingPicture": "Reading picture",
+  "streamingPhaseDownloadingVisionFile": "Downloading vision file",
   "streamingPhaseConnecting": "Connecting to {provider}…",
   "@streamingPhaseConnecting": {
     "placeholders": {

@@ -60,6 +60,7 @@ class LocalInferenceEngine {
     String? memoryContext,
     List<String>? imageUrls,
     String? sessionKey,
+    void Function(OnDeviceStage stage)? onStage,
   }) {
     // Apple's built-in model (no download); same chat flow as GGUF / MLX.
     // [sessionKey] (the conversation id) keeps its session between messages.
@@ -83,6 +84,7 @@ class LocalInferenceEngine {
           systemPrompt: systemPrompt,
           memoryContext: memoryContext,
           imageUrls: imageUrls,
+          onStage: onStage,
         );
       }
       return _streamViaSidecar(

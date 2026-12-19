@@ -64,7 +64,7 @@ class CharacterCardImportService {
       type: FileType.custom,
       allowedExtensions: cardExtensions,
       allowMultiple: true,
-      withData: true,
+      withData: false,
     );
     if (picked == null || picked.files.isEmpty) return null;
 
@@ -154,7 +154,7 @@ class CharacterCardImportService {
       type: FileType.custom,
       allowedExtensions: spriteExtensions,
       allowMultiple: true,
-      withData: true,
+      withData: false,
     );
     if (picked == null || picked.files.isEmpty) return null;
 

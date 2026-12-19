@@ -61,6 +61,23 @@ class OnDeviceAttachments {
     return buf.toString().trim();
   }
 
+  /// What stands in for an earlier turn that has no text: a photo sent
+  /// without a caption, or a reply that came back empty.
+  static const String pictureOnlyPlaceholder = '[picture]';
+  static const String emptyTurnPlaceholder = '[no text]';
+
+  /// [content] of an earlier turn, never empty.
+  ///
+  /// fllama leaves the `content` key out of a message whose text is empty,
+  /// llama.cpp then refuses the whole conversation ("Expected 'content' or
+  /// 'tool_calls'"), fllama carries on with an empty prompt and the model
+  /// answers nothing. One photo sent without a caption made every later
+  /// message in that chat come back as "(no output)".
+  static String neverEmpty(String content, {bool hadImages = false}) {
+    if (content.trim().isNotEmpty) return content;
+    return hadImages ? pictureOnlyPlaceholder : emptyTurnPlaceholder;
+  }
+
   /// Rebuild API content for a stored user message (display text + files).
   static String contentForHistoryMessage(
     String displayContent, {

@@ -196,7 +196,7 @@ class ImagePickerHelper {
           'tiff',
         ],
         allowMultiple: true,
-        withData: true,
+        withData: false,
       );
 
       if (result == null || result.files.isEmpty) return const [];

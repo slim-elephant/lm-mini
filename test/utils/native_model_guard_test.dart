@@ -59,7 +59,8 @@ void main() {
           'not an ONNX model');
       expect(
           onnxFileProblem(write(
-              'html.onnx', List.filled(300, '<html>error</html>'.codeUnits)
+              'html.onnx',
+              List.filled(300, '<html>error</html>'.codeUnits)
                   .expand((e) => e)
                   .toList())),
           isNotNull);
@@ -77,8 +78,8 @@ void main() {
       expect(ggufFileProblem(write('ok.gguf', good), minBytes: 1024), isNull);
       expect(ggufFileProblem(write('small.gguf', good)), 'too small');
       expect(
-          ggufFileProblem(
-              write('html.gguf', List.filled(4000, 60)), minBytes: 1024),
+          ggufFileProblem(write('html.gguf', List.filled(4000, 60)),
+              minBytes: 1024),
           'not a GGUF model');
       expect(ggufFileProblem('${tmp.path}/nope.gguf'), 'missing');
     });
@@ -87,8 +88,7 @@ void main() {
   group('voice pack files', () {
     test('voices.bin must hold whole voices', () {
       expect(
-          kokoroVoicesProblem(
-              write('v.bin', Uint8List(kKokoroVoiceBytes * 2))),
+          kokoroVoicesProblem(write('v.bin', Uint8List(kKokoroVoiceBytes * 2))),
           isNull);
       expect(
           kokoroVoicesProblem(
@@ -141,5 +141,42 @@ void main() {
       'voice again start',
       'voice again end',
     ]);
+  });
+
+  group('memory fit of a model with a vision file', () {
+    const gb = 1000 * 1000 * 1000;
+    OnDeviceMemoryFit fit(double ram, double model, double vision,
+            {bool images = false}) =>
+        onDeviceMemoryFit(
+          ramGb: ram,
+          modelBytes: (model * gb).round(),
+          visionBytes: (vision * gb).round(),
+          hasImages: images,
+        );
+
+    test('a small vision model fits a 4 GB phone, pictures included', () {
+      // LFM 2.5 VL 1.6B: 0.73 GB model, 0.58 GB vision file.
+      expect(fit(3.7, 0.73, 0.58, images: true), OnDeviceMemoryFit.fits);
+    });
+
+    test('text chat drops the vision file instead of being refused', () {
+      // Ministral 3 3B on a 6 GB phone: model 2.1, vision 0.8, budget 2.5.
+      expect(fit(5.6, 2.1, 0.8), OnDeviceMemoryFit.textOnly);
+      expect(fit(5.6, 2.1, 0.8, images: true),
+          OnDeviceMemoryFit.noRoomForPictures);
+    });
+
+    test('the same model reads pictures on an 8 GB phone', () {
+      expect(fit(7.5, 2.1, 0.8, images: true), OnDeviceMemoryFit.fits);
+    });
+
+    test('a model too big on its own is refused either way', () {
+      expect(fit(5.6, 2.7, 0.68), OnDeviceMemoryFit.tooBig);
+      expect(fit(5.6, 2.7, 0, images: true), OnDeviceMemoryFit.tooBig);
+    });
+
+    test('unknown RAM refuses nothing', () {
+      expect(fit(0, 9, 2, images: true), OnDeviceMemoryFit.fits);
+    });
   });
 }

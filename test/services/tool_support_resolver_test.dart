@@ -63,4 +63,25 @@ void main() {
     );
     expect(resolver.currentModelSupportsTools(settings), isTrue);
   });
+  test('on-device model keeps its tools when the last server model had none',
+      () {
+    // Switching from a server to an on-device model leaves the server's
+    // model list and selected model behind.
+    final settings = AppSettings(
+      activeProviderKind: 'onDeviceGguf',
+      selectedLocalModelId: 'qwen/qwen3.5-2b/Q4_K_M',
+      selectedModel: 'deepseek-coder:6.7b',
+      enableToolUse: true,
+    );
+    final stale = [_model('deepseek-coder:6.7b', tools: false)];
+    expect(
+      resolver.currentModelSupportsTools(settings, availableModels: stale),
+      isTrue,
+    );
+    expect(
+      resolver.canShowProSearch(settings,
+          isPremium: true, availableModels: stale),
+      isTrue,
+    );
+  });
 }

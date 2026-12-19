@@ -9,6 +9,9 @@ import '../models/server_profile.dart';
 import '../providers/settings_provider.dart';
 import '../services/lm_studio_discovery_service.dart';
 import '../services/lm_studio_service.dart';
+import '../utils/connect_error_text.dart';
+import '../utils/server_reachability.dart';
+import '../utils/server_url.dart';
 import '../utils/unsloth_load.dart';
 import 'home_glass_header.dart';
 import 'package:uuid/uuid.dart';
@@ -102,6 +105,19 @@ class _OnboardingProviderConnectSheetState
         OnboardingProviderKind.unsloth => 8888,
       };
 
+  bool get _onPhone => Platform.isAndroid || Platform.isIOS;
+
+  String get _appName => switch (widget.kind) {
+        OnboardingProviderKind.lmStudio => 'LM Studio',
+        OnboardingProviderKind.ollama => 'Ollama',
+        OnboardingProviderKind.omlx => 'oMLX',
+        OnboardingProviderKind.jan => 'JAN AI',
+        OnboardingProviderKind.unsloth => 'Unsloth',
+      };
+
+  /// The last attempt failed (as opposed to "enter an address").
+  bool _failed = false;
+
   bool get _keyRequired => widget.kind == OnboardingProviderKind.omlx;
 
   @override
@@ -114,8 +130,11 @@ class _OnboardingProviderConnectSheetState
     String port = '$_defaultPort';
     String key = '';
 
-    if (widget.kind == OnboardingProviderKind.lmStudio &&
-        settings.serverUrl.isNotEmpty) {
+    // A fresh install has "http://localhost:1234" saved. On a phone that is
+    // the phone itself, so it is not offered as the address to connect to.
+    final savedIsUsable = settings.serverUrl.isNotEmpty &&
+        !(_onPhone && classifyHost(settings.serverUrl) == HostScope.loopback);
+    if (widget.kind == OnboardingProviderKind.lmStudio && savedIsUsable) {
       final parsed = _splitHostPort(settings.serverUrl);
       host = parsed.host;
       port = parsed.port ?? port;
@@ -125,9 +144,10 @@ class _OnboardingProviderConnectSheetState
       host = 'http://${first.host}';
       port = '${first.port}';
       _fromDiscovery = true;
-    } else if (widget.kind == OnboardingProviderKind.omlx ||
-        widget.kind == OnboardingProviderKind.jan ||
-        widget.kind == OnboardingProviderKind.unsloth) {
+    } else if (!_onPhone &&
+        (widget.kind == OnboardingProviderKind.omlx ||
+            widget.kind == OnboardingProviderKind.jan ||
+            widget.kind == OnboardingProviderKind.unsloth)) {
       host = 'http://localhost';
     }
 
@@ -184,8 +204,12 @@ class _OnboardingProviderConnectSheetState
     final host = _hostController.text.trim().replaceAll(RegExp(r'/+$'), '');
     final port = _portController.text.trim();
     if (host.isEmpty) return '';
-    if (RegExp(r':\d+$').hasMatch(host) || port.isEmpty) return host;
-    return '$host:$port';
+    final joined =
+        RegExp(r':\d+$').hasMatch(host) || port.isEmpty ? host : '$host:$port';
+    // Adds the "http://" people leave out and drops a pasted API path.
+    return widget.kind == OnboardingProviderKind.lmStudio
+        ? normalizeLmStudioBaseUrl(joined)
+        : normalizeCloudBaseUrl(joined);
   }
 
   void _applyServer(DiscoveredLmStudioServer s) {
@@ -233,11 +257,14 @@ class _OnboardingProviderConnectSheetState
   }
 
   Future<void> _connect() async {
-    final url = _buildUrl();
-    if (url.isEmpty) {
+    final problem = serverAddressProblem(_hostController.text) ??
+        serverPortProblem(_portController.text);
+    final url = problem == null ? _buildUrl() : '';
+    if (problem != null || url.isEmpty) {
       setState(() {
-        _status = 'Enter a server address.';
+        _status = problem ?? 'Enter the address of your computer.';
         _success = false;
+        _failed = false;
       });
       return;
     }
@@ -254,6 +281,7 @@ class _OnboardingProviderConnectSheetState
       _testing = true;
       _status = null;
       _success = false;
+      _failed = false;
     });
 
     final settings = context.read<SettingsProvider>();
@@ -289,8 +317,12 @@ class _OnboardingProviderConnectSheetState
           } else {
             setState(() {
               _success = false;
-              _status = (result['error'] as String?) ??
-                  'Couldn’t connect. Check the address and that the server is running.';
+              _failed = true;
+              _status = connectFailureText(
+                '${result['error'] ?? ''} $url',
+                app: _appName,
+                onPhone: _onPhone,
+              );
             });
           }
         case OnboardingProviderKind.ollama:
@@ -349,7 +381,12 @@ class _OnboardingProviderConnectSheetState
               _success = false;
               _status = auth
                   ? UnslothLoad.authFailureMessage(hadKey: key.isNotEmpty)
-                  : 'Couldn’t connect. Check the address and that the server is running.';
+                  : connectFailureText(
+                      '${cloud.lastConnectionError ?? ''} $url',
+                      app: _appName,
+                      onPhone: _onPhone,
+                    );
+              _failed = true;
             });
           }
       }
@@ -357,7 +394,8 @@ class _OnboardingProviderConnectSheetState
       if (!mounted) return;
       setState(() {
         _success = false;
-        _status = 'Couldn’t connect. $e';
+        _failed = true;
+        _status = connectFailureText(e, app: _appName, onPhone: _onPhone);
       });
     } finally {
       if (mounted) setState(() => _testing = false);
@@ -542,6 +580,16 @@ class _OnboardingProviderConnectSheetState
                           )
                         : const Text('Connect'),
                   ),
+                  if (_failed && _onPhone && !_testing) ...[
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text(
+                        'No computer? Use a model on this phone instead',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

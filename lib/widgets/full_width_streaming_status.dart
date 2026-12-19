@@ -92,6 +92,10 @@ class FullWidthStreamingStatus extends StatelessWidget {
         return l10n.streamingPhaseSearching;
       case StreamingPhase.usingTools:
         return l10n.streamingPhaseUsingTools;
+      case StreamingPhase.readingPicture:
+        return l10n.streamingPhaseReadingPicture;
+      case StreamingPhase.downloadingVisionFile:
+        return l10n.streamingPhaseDownloadingVisionFile;
       default:
         if (StreamingPhase.isConnecting(phase)) {
           return l10n.streamingPhaseConnecting(

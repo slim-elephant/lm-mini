@@ -5,8 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
+import 'app_localizations_da.dart';
 import 'app_localizations_de.dart';
 import 'app_localizations_en.dart';
+import 'app_localizations_eo.dart';
 import 'app_localizations_es.dart';
 import 'app_localizations_fr.dart';
 import 'app_localizations_ru.dart';
@@ -98,8 +100,10 @@ abstract class AppLocalizations {
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
+    Locale('da'),
     Locale('de'),
     Locale('en'),
+    Locale('eo'),
     Locale('es'),
     Locale('fr'),
     Locale('ru'),
@@ -7053,6 +7057,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Using tools'**
   String get streamingPhaseUsingTools;
+
+  /// No description provided for @streamingPhaseReadingPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading picture'**
+  String get streamingPhaseReadingPicture;
+
+  /// No description provided for @streamingPhaseDownloadingVisionFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading vision file'**
+  String get streamingPhaseDownloadingVisionFile;
 
   /// No description provided for @streamingPhaseConnecting.
   ///
@@ -15174,8 +15190,10 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
+        'da',
         'de',
         'en',
+        'eo',
         'es',
         'fr',
         'ru',
@@ -15189,10 +15207,14 @@ class _AppLocalizationsDelegate
 AppLocalizations lookupAppLocalizations(Locale locale) {
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
+    case 'da':
+      return AppLocalizationsDa();
     case 'de':
       return AppLocalizationsDe();
     case 'en':
       return AppLocalizationsEn();
+    case 'eo':
+      return AppLocalizationsEo();
     case 'es':
       return AppLocalizationsEs();
     case 'fr':

@@ -98,13 +98,19 @@ class LMStudioService {
   }
 
   /// One-shot GET to the chat server with a short TCP connect timeout.
+  ///
+  /// [timeout] bounds the whole reply. These are model lists and model
+  /// details, answered in well under a second by a real server. Without it,
+  /// an address where something accepts the connection and then says
+  /// nothing (a printer, a stalled proxy) left the spinner turning forever.
   static Future<http.Response> _serverGet(
     Uri url, {
     Map<String, String>? headers,
+    Duration timeout = const Duration(seconds: 20),
   }) async {
     final client = createServerHttpClient();
     try {
-      return await client.get(url, headers: headers);
+      return await client.get(url, headers: headers).timeout(timeout);
     } finally {
       client.close();
     }

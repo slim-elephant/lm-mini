@@ -138,6 +138,7 @@ class ImageServerDiscoveryService {
         // The sweep of the whole network runs off the UI thread; only the
         // few addresses that answer are looked at here.
         final probes = <Future<void>>[];
+        final gate = ProbeGate();
         await for (final open in sweepOpenPorts(
           prefix: prefix,
           ports: ports,
@@ -146,7 +147,9 @@ class ImageServerDiscoveryService {
           timeout: socketTimeout,
           concurrency: concurrency,
         )) {
-          probes.add(() async {
+          // See [ProbeGate]: a network that accepts every connection.
+          if (gate.isFull) break;
+          probes.add(gate.run(() async {
             final found = await _probe(
               open.host,
               open.port,
@@ -157,7 +160,7 @@ class ImageServerDiscoveryService {
               hits[found.url] = found;
               onFound?.call(snapshot());
             }
-          }());
+          }));
         }
         await Future.wait(probes);
       }

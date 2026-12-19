@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ffi' as ffi;
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:fllama/fllama.dart' as fllama;
@@ -10,7 +11,9 @@ import 'package:flutter/services.dart';
 import '../models/local_model_spec.dart';
 import '../utils/chat_template_thinking.dart';
 import '../utils/fllama_cpu_support.dart';
+import '../utils/fllama_media_marker.dart';
 import '../utils/native_model_guard.dart';
+import '../utils/on_device_attachments.dart';
 import 'llm_endpoint.dart';
 import 'local_model_download_service.dart';
 import 'device_capability_service.dart';
@@ -68,9 +71,9 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
     _running.clear();
     if (!Platform.isAndroid || !FllamaCpuSupport.isSupported) return;
     try {
-      final cancel = ffi.DynamicLibrary.open('libfllama.so').lookupFunction<
-          ffi.Void Function(ffi.Int),
-          void Function(int)>('fllama_inference_cancel');
+      final cancel = ffi.DynamicLibrary.open('libfllama.so')
+          .lookupFunction<ffi.Void Function(ffi.Int), void Function(int)>(
+              'fllama_inference_cancel');
       for (final id in ids) {
         cancel(id);
       }
@@ -143,12 +146,18 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
     // llama.cpp's default penalty_repeat is 1.1; fllama maps `presencePenalty`
     // onto that knob, so 1.1 keeps parity with chat-template-trained models.
     double presencePenalty = 1.1,
+
     /// Multimodal projector path for vision GGUFs (optional).
     String? mmprojPath,
+
     /// The user's Think setting. Off: templates that support it are told not
     /// to think. On: a template-added `<think>` is put back into the reply so
     /// the reasoning shows in the collapsed thoughts section.
     bool thinking = true,
+
+    /// Told once when the model is in memory and the prompt (and any
+    /// picture) is being read, so the caller can stop saying "Loading".
+    void Function()? onModelReady,
   }) {
     final controller = StreamController<String>();
     () async {
@@ -164,6 +173,20 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
           'GGUF (fllama) inference is not available in the iOS Simulator — '
           'the native fllama library is not bundled for simulator builds. '
           'Run on a physical iPhone/iPad to test on-device chat.',
+        ));
+        await controller.close();
+        return;
+      }
+      // llama.cpp must look for the same picture placeholder fllama writes,
+      // and it decides when it first loads a vision model: set it first.
+      final markerPinned = pinFllamaMediaMarker();
+      final hasImages =
+          messages.any((m) => m.content.contains('<img src="data:image/'));
+      if (hasImages && !markerPinned) {
+        controller.addError(const OnDeviceEngineError(
+          'Pictures can\'t be read by on-device models on this device. '
+              'Remove the picture, or use a server for vision.',
+          'media marker not pinned',
         ));
         await controller.close();
         return;
@@ -193,21 +216,58 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
         await controller.close();
         return;
       }
-      // A model that doesn't fit makes llama.cpp's failed-load cleanup crash
-      // the app natively, so refuse it in Dart first.
-      if (Platform.isAndroid) {
-        final cap = await DeviceCapabilityService.instance.get();
-        var bytes = await File(path).length();
-        if (mmprojPath != null && await File(mmprojPath).exists()) {
-          bytes += await File(mmprojPath).length();
-        }
-        if (cap.ramGb > 0 && bytes > cap.ramGb * 1e9 * 0.45) {
+      // The vision file gets the same look: a damaged one fails the whole
+      // model load, pictures or not.
+      if (mmprojPath != null) {
+        final visionProblem = ggufFileProblem(mmprojPath);
+        if (visionProblem != null) {
           controller.addError(StateError(
-            '"${spec.displayName}" needs more memory than this phone has '
-            '(${cap.ramGb.toStringAsFixed(0)} GB RAM). Pick a smaller model.',
+            'The vision file of "${spec.displayName}" is $visionProblem. '
+            'Delete the model and download it again in On-Device Models.',
           ));
           await controller.close();
           return;
+        }
+      }
+      // A model that doesn't fit makes llama.cpp's failed-load cleanup crash
+      // the app natively, so refuse it in Dart first.
+      var visionPath = mmprojPath;
+      if (Platform.isAndroid) {
+        final cap = await DeviceCapabilityService.instance.get();
+        final modelBytes = await File(path).length();
+        final visionBytes =
+            visionPath != null && await File(visionPath).exists()
+                ? await File(visionPath).length()
+                : 0;
+        switch (onDeviceMemoryFit(
+          ramGb: cap.ramGb,
+          modelBytes: modelBytes,
+          visionBytes: visionBytes,
+          hasImages: hasImages,
+        )) {
+          case OnDeviceMemoryFit.fits:
+            break;
+          case OnDeviceMemoryFit.textOnly:
+            // Text chat doesn't need the vision file; leaving it out is the
+            // difference between an answer and a refusal on a 6 GB phone.
+            visionPath = null;
+          case OnDeviceMemoryFit.noRoomForPictures:
+            controller.addError(StateError(
+              'This phone (${cap.ramGb.toStringAsFixed(0)} GB RAM) doesn\'t '
+              'have the memory for "${spec.displayName}" to read pictures. '
+              'Text chat with it still works. For pictures, pick a smaller '
+              'vision model in On-Device Models (for example LFM 2.5 VL).',
+            ));
+            await controller.close();
+            return;
+          case OnDeviceMemoryFit.tooBig:
+            controller.addError(StateError(
+              '"${spec.displayName}" needs more memory than this phone has '
+              '(${cap.ramGb.toStringAsFixed(0)} GB RAM). Pick a smaller '
+              'model.',
+            ));
+            await controller.close();
+            return;
         }
       }
 
@@ -229,14 +289,36 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
       }
 
       final fllamaMessages = messages
-          .map((m) => fllama.Message(roleFor(m.role), m.content))
+          .map((m) => fllama.Message(
+                roleFor(m.role),
+                // Never empty: see [OnDeviceAttachments.neverEmpty].
+                OnDeviceAttachments.neverEmpty(
+                  neutralizeMediaMarkers(m.content),
+                ),
+              ))
           .toList();
 
+      // fllama copies the whole request, logger included, to its helper
+      // isolate. A logger that closed over anything here would take the
+      // stream controller and the caller's state along; that copy fails and
+      // the request is silently never sent. So the logger holds one port.
+      ReceivePort? readyPort;
+      if (onModelReady != null) {
+        var told = false;
+        readyPort = ReceivePort()
+          ..listen((_) {
+            if (told || controller.isClosed) return;
+            told = true;
+            onModelReady();
+          });
+        final port = readyPort;
+        unawaited(controller.done.whenComplete(port.close));
+      }
       String? jinjaTemplate;
       var prefixThink = false;
       try {
-        final template = _templates[path] ??=
-            await fllama.fllamaChatTemplateGet(path);
+        final template =
+            _templates[path] ??= await fllama.fllamaChatTemplateGet(path);
         if (!thinking && ChatTemplateThinking.canDisableThinking(template)) {
           jinjaTemplate = ChatTemplateThinking.withThinkingOff(template);
         } else if (ChatTemplateThinking.prefillsThink(template)) {
@@ -249,7 +331,7 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
       final request = fllama.OpenAiRequest(
         modelPath: path,
         jinjaTemplate: jinjaTemplate,
-        mmprojPath: mmprojPath,
+        mmprojPath: visionPath,
         messages: fllamaMessages,
         temperature: temperature,
         topP: topP,
@@ -258,6 +340,10 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
         numGpuLayers: numGpuLayers,
         frequencyPenalty: frequencyPenalty,
         presencePenalty: presencePenalty,
+        // The engine's own log says when loading ends; nothing else does.
+        logger: readyPort == null
+            ? null
+            : fllamaModelReadyLogger(readyPort.sendPort),
       );
 
       // fllama's callback delivers the *full* response so far on every tick;
@@ -268,8 +354,27 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
       var thinkDecided = !prefixThink;
       try {
         await _markInferenceUsed();
-        final reqId = await fllama.fllamaChat(request, (response, _, done) {
+        final reqId =
+            await fllama.fllamaChat(request, (response, responseJson, done) {
           if (controller.isClosed) return;
+          // The engine reports a failure as the whole reply, with no JSON
+          // beside it and nothing streamed before. Shown as a reply it read
+          // as the model's answer ("Failed to format input: …").
+          if (done &&
+              previous.isEmpty &&
+              responseJson.trim().isEmpty &&
+              response.trim().isNotEmpty) {
+            debugPrint('OnDeviceFllama: engine error: $response');
+            final finished = _activeRequestId;
+            if (finished != null) _running.remove(finished);
+            _activeRequestId = null;
+            controller.addError(OnDeviceEngineError(
+              describeFllamaError(response, hadImages: hasImages),
+              response,
+            ));
+            controller.close();
+            return;
+          }
           if (!thinkDecided) {
             final head = response.trimLeft();
             if (head.length < 7 && '<think>'.startsWith(head) && !done) {
@@ -325,3 +430,11 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
     }
   }
 }
+
+/// A fllama logger that only reports "the model is in memory". Made here,
+/// outside any method, so the closure holds [port] and nothing else (see
+/// the note where it is used).
+@visibleForTesting
+void Function(String) fllamaModelReadyLogger(SendPort port) => (String line) {
+      if (line.contains('[fllama] Model ready')) port.send(null);
+    };

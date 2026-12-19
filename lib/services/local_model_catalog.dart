@@ -110,7 +110,8 @@ class LocalModelCatalog {
     LocalModelSpec(
       id: 'prism-ml/bonsai-1.7b/Q1_0',
       displayName: 'Bonsai 1.7B (1-bit)',
-      description: '1-bit model from PrismML. Tiny download, fast on any phone. ~240 MB.',
+      description:
+          '1-bit model from PrismML. Tiny download, fast on any phone. ~240 MB.',
       hfRepo: 'prism-ml/Bonsai-1.7B-gguf',
       hfFile: 'Bonsai-1.7B-Q1_0.gguf',
       sizeMb: 237,
@@ -196,7 +197,8 @@ class LocalModelCatalog {
     LocalModelSpec(
       id: 'google/gemma-4-e4b-it/Q4_K_M',
       displayName: 'Gemma 4 E4B',
-      description: 'Google Gemma 4, larger phone size. Tool calling and images. ~5.6 GB.',
+      description:
+          'Google Gemma 4, larger phone size. Tool calling and images. ~5.6 GB.',
       hfRepo: 'unsloth/gemma-4-E4B-it-GGUF',
       hfFile: 'gemma-4-E4B-it-Q4_K_M.gguf',
       mmprojHfFile: 'mmproj-F16.gguf',
@@ -262,7 +264,8 @@ class LocalModelCatalog {
     LocalModelSpec(
       id: 'liquidai/lfm2.5-1.2b-thinking/Q4_K_M',
       displayName: 'LFM 2.5 1.2B Thinking',
-      description: 'Liquid AI reasoning model. Thinks before answering. ~0.7 GB.',
+      description:
+          'Liquid AI reasoning model. Thinks before answering. ~0.7 GB.',
       hfRepo: 'LiquidAI/LFM2.5-1.2B-Thinking-GGUF',
       hfFile: 'LFM2.5-1.2B-Thinking-Q4_K_M.gguf',
       sizeMb: 697,
@@ -292,7 +295,8 @@ class LocalModelCatalog {
     LocalModelSpec(
       id: 'liquidai/lfm2.5-8b-a1b/Q4_K_M',
       displayName: 'LFM 2.5 8B-A1B',
-      description: 'Liquid AI mixture of experts: 8B knowledge at 1B speed. ~4.8 GB.',
+      description:
+          'Liquid AI mixture of experts: 8B knowledge at 1B speed. ~4.8 GB.',
       hfRepo: 'LiquidAI/LFM2.5-8B-A1B-GGUF',
       hfFile: 'LFM2.5-8B-A1B-Q4_K_M.gguf',
       sizeMb: 4917,
@@ -360,7 +364,8 @@ class LocalModelCatalog {
     LocalModelSpec(
       id: 'mistralai/ministral-3-14b-instruct-2512/Q4_K_M',
       displayName: 'Ministral 3 14B',
-      description: 'Mistral 14B for Macs and big phones. Tool calling and images. ~8.5 GB.',
+      description:
+          'Mistral 14B for Macs and big phones. Tool calling and images. ~8.5 GB.',
       hfRepo: 'mistralai/Ministral-3-14B-Instruct-2512-GGUF',
       hfFile: 'Ministral-3-14B-Instruct-2512-Q4_K_M.gguf',
       mmprojHfFile: 'Ministral-3-14B-Instruct-2512-BF16-mmproj.gguf',
@@ -629,8 +634,7 @@ class LocalModelCatalog {
   ];
 
   /// The single curated model that any user can download on the free tier.
-  static LocalModelSpec get freeSlot =>
-      entries.firstWhere((e) => e.isFreeSlot);
+  static LocalModelSpec get freeSlot => entries.firstWhere((e) => e.isFreeSlot);
 
   /// Look up a curated spec by id. Returns null when [id] isn't curated
   /// (i.e. it's a user-added custom download).
@@ -729,7 +733,8 @@ class LocalModelCatalog {
       }[family];
 
   /// Company behind a family, shown under the model name on its card.
-  static String familyCompany(String family) => const {
+  static String familyCompany(String family) =>
+      const {
         'Qwen': 'Alibaba',
         'Google': 'Google',
         'Liquid AI': 'Liquid AI',
@@ -742,7 +747,8 @@ class LocalModelCatalog {
       '';
 
   /// Model line(s) shown as a family card's title, e.g. "Gemma 4".
-  static String familyLines(String family) => const {
+  static String familyLines(String family) =>
+      const {
         'Qwen': 'Qwen 3.5',
         'Google': 'Gemma 4',
         'Liquid AI': 'LFM 2.5',
@@ -769,6 +775,37 @@ class LocalModelCatalog {
     return '';
   }
 
+  /// Vision files for phones whose engine runs on the CPU only (Android).
+  ///
+  /// The vision files published beside these models are BF16. llama.cpp has
+  /// no fast BF16 code for the CPU: one photo kept Ministral 3 3B busy for
+  /// more than 12 minutes on an 8 GB Android device and never answered. The
+  /// same encoder as Q8 read that photo in about a minute and a half, and a
+  /// smaller photo in under half a minute; hence [CpuVisionFile.maxImageEdge].
+  /// Apple devices run the encoder on the GPU and keep the published file.
+  static const Map<String, CpuVisionFile> cpuVisionFiles = {
+    'mistralai/ministral-3-3b-instruct-2512/Q4_K_M': CpuVisionFile(
+      repo: 'ggml-org/Ministral-3-3B-Instruct-2512-GGUF',
+      file: 'mmproj-Ministral-3-3B-Instruct-2512-Q8_0.gguf',
+    ),
+    'mistralai/ministral-3-8b-instruct-2512/Q4_K_M': CpuVisionFile(
+      repo: 'ggml-org/Ministral-3-8B-Instruct-2512-GGUF',
+      file: 'mmproj-Ministral-3-8B-Instruct-2512-Q8_0.gguf',
+    ),
+    'mistralai/ministral-3-14b-instruct-2512/Q4_K_M': CpuVisionFile(
+      repo: 'ggml-org/Ministral-3-14B-Instruct-2512-GGUF',
+      file: 'mmproj-Ministral-3-14B-Instruct-2512-Q8_0.gguf',
+    ),
+    'qwen/qwen3.5-4b/Q4_K_M': CpuVisionFile(
+      repo: 'ggml-org/Qwen3.5-4B-GGUF',
+      file: 'mmproj-Qwen3.5-4B-Q8_0.gguf',
+    ),
+    'qwen/qwen3.5-9b/Q4_K_M': CpuVisionFile(
+      repo: 'unsloth/Qwen3.5-9B-GGUF',
+      file: 'mmproj-F16.gguf',
+    ),
+  };
+
   /// True for phone-class models we hide on desktop unless already downloaded.
   static bool isPhoneClass(LocalModelSpec spec) => spec.paramsB < 3.0;
 
@@ -778,9 +815,7 @@ class LocalModelCatalog {
   /// Free to download without Pro: the starter slots, anything up to
   /// [freeTierMaxParamsB], and the user's own imports.
   static bool isFreeTier(LocalModelSpec spec) =>
-      spec.isFreeSlot ||
-      spec.isImported ||
-      spec.paramsB <= freeTierMaxParamsB;
+      spec.isFreeSlot || spec.isImported || spec.paramsB <= freeTierMaxParamsB;
 
   static bool isDraft(LocalModelSpec e) =>
       e.displayName.toLowerCase().contains('draft') ||
@@ -894,9 +929,8 @@ class LocalModelCatalog {
         continue;
       }
       final mlxBoost = cap.supportsMlx && e.engine == LocalEngine.mlx;
-      final pickIsMlx = pick != null &&
-          cap.supportsMlx &&
-          pick.engine == LocalEngine.mlx;
+      final pickIsMlx =
+          pick != null && cap.supportsMlx && pick.engine == LocalEngine.mlx;
       if (runtime > bestRuntime ||
           (runtime == bestRuntime && mlxBoost && !pickIsMlx)) {
         bestRuntime = runtime;
@@ -942,8 +976,8 @@ class LocalModelCatalog {
     // Balanced = the next best that's neither.
     final best = ranked.first;
     final top = ranked.take(5).toList();
-    final faster = top.reduce(
-        (a, b) => qualityParams(b) < qualityParams(a) ? b : a);
+    final faster =
+        top.reduce((a, b) => qualityParams(b) < qualityParams(a) ? b : a);
     final balanced = top.firstWhere(
       (e) => e.id != best.id && e.id != faster.id,
       orElse: () => faster,
@@ -955,4 +989,21 @@ class LocalModelCatalog {
       best: best,
     );
   }
+}
+
+/// A model's vision file in a format the CPU handles well, and how big a
+/// photo that model should be given on a CPU-only phone.
+class CpuVisionFile {
+  final String repo;
+  final String file;
+
+  /// Longest edge of a photo, in pixels. These encoders look at every
+  /// 14- or 16-pixel patch, so the work grows with the area.
+  final int maxImageEdge;
+
+  const CpuVisionFile({
+    required this.repo,
+    required this.file,
+    this.maxImageEdge = 448,
+  });
 }

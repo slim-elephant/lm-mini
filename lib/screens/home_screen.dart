@@ -1809,43 +1809,65 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Brief model fetch / connection probe so a flaky first load doesn't
   /// immediately push users to Settings.
-  Future<bool> _quickCheckLmStudioConnection(SettingsProvider sp) async {
-    if (!mounted) return false;
+  ///
+  /// The wait is shown in a dialog with a Cancel button, and exactly that
+  /// dialog is taken down afterwards. It used to pop "whatever is on top",
+  /// so a second dialog arriving meanwhile (a second tap, the changelog)
+  /// was closed in its place and "Connecting…" stayed on screen for good,
+  /// with Back disabled: the app looked frozen until it was killed.
+  Future<bool> _quickCheckLmStudioConnection(SettingsProvider sp) {
+    final running = _quickCheckInFlight;
+    if (running != null) return running;
+    final check = _runQuickCheck(sp);
+    _quickCheckInFlight = check;
+    return check.whenComplete(() => _quickCheckInFlight = null);
+  }
 
-    showDialog<void>(
+  Future<bool>? _quickCheckInFlight;
+
+  Future<bool> _runQuickCheck(SettingsProvider sp) async {
+    if (!mounted) return false;
+    final nav = Navigator.of(context, rootNavigator: true);
+    final cancelled = Completer<bool>();
+    final l10n = AppLocalizations.of(context);
+    final route = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          content: Row(
-            children: [
-              const SizedBox(
-                width: 28,
-                height: 28,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(AppLocalizations.of(context).connecting),
-              ),
-            ],
-          ),
+      builder: (ctx) => AlertDialog(
+        content: Row(
+          children: [
+            const SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+            const SizedBox(width: 16),
+            Expanded(child: Text(l10n.connecting)),
+          ],
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l10n.cancel),
+          ),
+        ],
       ),
     );
+    // Cancel, Back and our own removal all end here.
+    unawaited(nav.push(route).whenComplete(() {
+      if (!cancelled.isCompleted) cancelled.complete(false);
+    }));
 
     try {
-      await sp.loadAvailableModels().timeout(const Duration(seconds: 6));
-      return sp.availableModels.isNotEmpty && sp.connectionError == null;
-    } catch (_) {
-      // Fall through — caller shows the settings popup.
-      return false;
+      final loaded = sp
+          .loadAvailableModels()
+          .timeout(const Duration(seconds: 6))
+          .then((_) => sp.availableModels.isNotEmpty &&
+              sp.connectionError == null)
+          .catchError((Object _) => false);
+      return await Future.any([loaded, cancelled.future]);
     } finally {
-      if (mounted) {
-        final nav = Navigator.of(context, rootNavigator: true);
-        if (nav.canPop()) nav.pop();
-      }
+      if (route.isActive) nav.removeRoute(route);
     }
   }
 

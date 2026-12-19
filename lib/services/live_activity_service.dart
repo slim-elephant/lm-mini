@@ -131,6 +131,12 @@ class LiveActivityService {
         chatTitle: chatTitle,
         kind: kind,
       );
+      // Stopped while the banner was still being created: the release found
+      // nothing to end, so end it here or it stays on screen.
+      if (_holdCount == 0) {
+        await endActivity();
+        return;
+      }
     }
     if (kind == kLiveActivityKindImage && _active) {
       _lastImageUpdate = null;
@@ -209,6 +215,7 @@ class LiveActivityService {
       kind: _kind,
       progress: _lastProgress,
     );
+    if (_holdCount == 0) await endActivity();
   }
 
   /// Start showing generation progress for the current chat turn.

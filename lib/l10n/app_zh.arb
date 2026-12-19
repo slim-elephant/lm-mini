@@ -1666,6 +1666,8 @@
   "streamingPhaseWriting": "正在写回复",
   "streamingPhaseSearching": "正在搜索",
   "streamingPhaseUsingTools": "正在使用工具",
+  "streamingPhaseReadingPicture": "正在读取图片",
+  "streamingPhaseDownloadingVisionFile": "正在下载视觉文件",
   "streamingPhaseConnecting": "正在连接 {provider}…",
   "networkOfflineTitle": "你已离线",
   "networkOfflineBody": "请连接 Wi-Fi 或移动数据后重试。",

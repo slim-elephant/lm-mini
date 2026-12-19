@@ -119,3 +119,47 @@ Future<void> _sweep(_SweepJob job) async {
   await Future.wait(List.generate(job.concurrency, (_) => worker()));
   job.reply.send('done');
 }
+
+/// Lets at most [limit] look-ups run at once, and at most [maxTotal] in all.
+///
+/// The addresses the sweep reports are looked at again from the UI isolate
+/// (an HTTP request or several each). A normal home network has a handful.
+/// A network that accepts every connection (a captive portal, a filtering
+/// proxy, some test labs) reports over a thousand, and starting all of them
+/// at once from the UI thread froze the screen the same way the sweep once
+/// did. Past [maxTotal] the rest are dropped: such a network has no real
+/// server to find.
+class ProbeGate {
+  ProbeGate({this.limit = 6, this.maxTotal = 48});
+
+  final int limit;
+  final int maxTotal;
+
+  int _running = 0;
+  int _accepted = 0;
+  final _waiting = <Completer<void>>[];
+
+  /// True once [maxTotal] look-ups were taken; later ones are skipped.
+  bool get isFull => _accepted >= maxTotal;
+
+  /// Runs [work] when a slot is free. Returns at once, doing nothing, when
+  /// the gate is full. Never throws.
+  Future<void> run(Future<void> Function() work) async {
+    if (isFull) return;
+    _accepted++;
+    if (_running >= limit) {
+      final turn = Completer<void>();
+      _waiting.add(turn);
+      await turn.future;
+    }
+    _running++;
+    try {
+      await work();
+    } catch (_) {
+      // A failed look-up is simply not a server.
+    } finally {
+      _running--;
+      if (_waiting.isNotEmpty) _waiting.removeAt(0).complete();
+    }
+  }
+}
