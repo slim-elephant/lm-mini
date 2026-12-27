@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/model_download_job.dart';
+import '../utils/piper_voice_patch.dart';
 import '../utils/tts_language_catalog.dart';
 import 'model_download_service.dart';
 
@@ -77,7 +78,22 @@ class KokoroModelManager {
     final spec = TtsLanguageCatalog.assetById(assetId);
     if (spec == null) return false;
     final dir = await _assetDirectory(assetId);
-    return TtsLanguageCatalog.looksLikeModelDir(dir.path, spec);
+    if (!TtsLanguageCatalog.looksLikeModelDir(dir.path, spec)) return false;
+    final marker = spec.espeakVoiceMarker;
+    return marker == null || File(p.join(dir.path, marker)).existsSync();
+  }
+
+  /// A borrowed voice: switch its pronunciation rules, then mark it done.
+  Future<void> _applyEspeakVoice(Directory dir, TtsAssetSpec spec) async {
+    final marker = spec.espeakVoiceMarker;
+    final from = spec.espeakVoiceFrom;
+    final to = spec.espeakVoiceTo;
+    if (marker == null || from == null || to == null) return;
+    final onnx = TtsLanguageCatalog.findOnnxFile(dir.path);
+    if (onnx == null) return;
+    final done = await PiperVoicePatch.apply(File(onnx), from: from, to: to);
+    debugPrint('KokoroModelManager: ${spec.name} rules $from -> $to: $done');
+    if (done) File(p.join(dir.path, marker)).writeAsStringSync(to);
   }
 
   Future<bool> isLanguageReady(String langId) async {
@@ -130,6 +146,7 @@ class KokoroModelManager {
       TtsLanguageCatalog.multiLangId,
       TtsLanguageCatalog.piperDeId,
       TtsLanguageCatalog.piperRuId,
+      TtsLanguageCatalog.piperEoId,
     ]) {
       if (await isAssetReady(id)) return getAssetPath(id);
     }
@@ -180,7 +197,10 @@ class KokoroModelManager {
         url: spec.url,
         archivePath: archivePath,
         extractDir: dir.parent.path,
-        postExtract: () => _ensureFilesInPlace(dir, spec),
+        postExtract: () async {
+          await _ensureFilesInPlace(dir, spec);
+          await _applyEspeakVoice(dir, spec);
+        },
         validateReady: () => isAssetReady(assetId),
         onProgress: (job) => _progressController.add(job.progress),
       );

@@ -353,6 +353,7 @@ class OllamaService {
     List<Map<String, dynamic>>? tools,
     String? apiToken,
     String? memoryContext,
+    @visibleForTesting http.Client Function()? clientFactory,
   }) async* {
     final base = _normalizeBase(baseUrl);
     final apiMessages =
@@ -372,7 +373,11 @@ class OllamaService {
         'presence_penalty': settings.presencePenalty,
     };
 
-    final think = _thinkValue(settings.reasoning);
+    final modelId = settings.selectedModel ?? '';
+    // A model that already refused `think` this session is not sent it again.
+    final think = _modelsWithoutThinking.contains(modelId)
+        ? null
+        : _thinkValue(settings.reasoning);
 
     final requestBody = <String, dynamic>{
       'model': settings.selectedModel ?? '',
@@ -400,7 +405,7 @@ class OllamaService {
     }));
 
     // Short TCP connect timeout: a dead LAN host fails in seconds.
-    final client = createServerHttpClient();
+    final client = (clientFactory ?? createServerHttpClient)();
     _activeStreamClients.add(client);
     var sawReply = false;
     try {
@@ -416,6 +421,24 @@ class OllamaService {
       final streamedResponse = await client.send(request);
       if (streamedResponse.statusCode != 200) {
         final body = await streamedResponse.stream.bytesToString();
+        // Ollama rejects `think` for models without thinking (HTTP 400).
+        // Remember the model and send the same request once more without it,
+        // so the message does not fail.
+        if (think != null && isThinkingUnsupportedError(body)) {
+          debugPrint(
+              'OllamaService: $modelId does not support thinking; retrying without think');
+          _modelsWithoutThinking.add(modelId);
+          yield* streamChat(
+            baseUrl: baseUrl,
+            messages: messages,
+            settings: settings,
+            tools: tools,
+            apiToken: apiToken,
+            memoryContext: memoryContext,
+            clientFactory: clientFactory,
+          );
+          return;
+        }
         yield {
           'error': WrongServerTypeError.isBareNotFound(
                   streamedResponse.statusCode, body)
@@ -550,6 +573,16 @@ class OllamaService {
       } catch (_) {}
     }
   }
+
+  /// Model ids that answered "does not support thinking" this app session.
+  static final Set<String> _modelsWithoutThinking = <String>{};
+
+  @visibleForTesting
+  static void resetThinkingSupportForTest() => _modelsWithoutThinking.clear();
+
+  /// Ollama's reply when `think` is sent to a model without thinking.
+  static bool isThinkingUnsupportedError(String error) =>
+      error.toLowerCase().contains('does not support thinking');
 
   Object? _thinkValue(String reasoning) {
     switch (reasoning) {

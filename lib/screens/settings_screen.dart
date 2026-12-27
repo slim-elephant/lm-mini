@@ -1,3 +1,4 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -54,6 +55,7 @@ import '../widgets/setup_help_banner.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/global_download_fab.dart';
 import 'local_models_screen.dart';
+import '../models/app_settings.dart';
 import '../models/lm_studio_model.dart';
 import '../services/on_device_llm_service.dart';
 import '../services/on_device_mlx_endpoint.dart';
@@ -757,9 +759,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             leading: const Icon(Icons.transcribe_rounded),
             title: Text(l10n.transcription),
-            subtitle: const Text(
-              'Whisper downloads and transcribed files',
-            ),
+            subtitle: Text(l10n.settingsTranscriptionSubtitle),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               _openSettingsScreen(
@@ -800,9 +800,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListTile(
               leading: const Icon(Icons.watch),
               title: const Text('Apple Watch'),
-              subtitle: const Text(
-                'Personas on the watch home screen, and whether assistant replies use a bubble.',
-              ),
+              subtitle: Text(l10n.settingsAppleWatchSubtitle),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 _openSettingsScreen(
@@ -818,14 +816,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (Platform.isIOS)
         _buildSection(
           context,
-          title: 'Siri & Shortcuts',
+          title: l10n.settingsSiriShortcuts,
           children: [
             ListTile(
               leading: const Icon(Icons.bolt),
               title: Text(l10n.setUpShortcuts),
-              subtitle: const Text(
-                'Voice search, voice chat, sample Shortcuts, and the lmmini:// URL scheme.',
-              ),
+              subtitle: Text(l10n.settingsSiriShortcutsSubtitle),
               trailing: const Icon(Icons.chevron_right),
               onTap: () {
                 _openSettingsScreen(
@@ -1007,9 +1003,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListTile(
               leading: const Icon(Icons.emoji_events_outlined),
               title: Text(l10n.shareArenaSpeedResults),
-              subtitle: const Text(
-                'Anonymous device + model + speed only. No prompts or answers.',
-              ),
+              subtitle: Text(l10n.arenaShareSpeedSubtitle),
               trailing: Switch(
                 value: settingsProvider.settings.arenaShareAnonymousResults,
                 onChanged: (value) => settingsProvider.updateSettings(
@@ -1133,7 +1127,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             trailing: const Icon(Icons.open_in_new),
             onTap: () async {
               final Uri url = Uri.parse('https://lmmini.com/docs.html');
-              if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+              if (!await safeLaunchUrl(url, mode: LaunchMode.externalApplication)) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(l10n.couldNotOpenLink)),
@@ -1231,7 +1225,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: InkWell(
             onTap: () async {
               final Uri url = Uri.parse('https://neuro9.net');
-              if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+              if (!await safeLaunchUrl(url, mode: LaunchMode.externalApplication)) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(l10n.couldNotOpenLink)),
@@ -1685,7 +1679,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               probeOk: _serverProbeResults[profile.id],
             ),
             title: Text(
-              profile.displayTitle,
+              profile.displayTitle == 'Run AI on this device'
+                  ? AppLocalizations.of(context).serverRunOnDevice
+                  : profile.displayTitle,
               style: TextStyle(
                 fontWeight: onDeviceActive ? FontWeight.w700 : FontWeight.w500,
               ),
@@ -1701,7 +1697,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (onDeviceActive)
                   Icon(Icons.check_circle, color: cs.primary, size: 22),
                 _settingsTrailingIconButton(
-                  tooltip: 'Edit',
+                  tooltip: AppLocalizations.of(context).edit,
                   icon: Icons.edit_outlined,
                   onPressed: () => _editServerProfile(context, profile),
                 ),
@@ -1718,10 +1714,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           final probe =
               _serverProbeResults['remote:${RemoteHostBackends.lmMiniDesktop}'];
           final subtitle = probe == false
-              ? RemoteHostBackends.remoteStatusSubtitle(reachable: false)
+              ? _remoteStatusText(context, reachable: false)
               : (remote
-                  ? RemoteHostBackends.remoteStatusSubtitle(reachable: true)
-                  : 'Paired · tap to use');
+                  ? _remoteStatusText(context, reachable: true)
+                  : AppLocalizations.of(context).serverPairedTapToUse);
           return ListTile(
             leading: _serverLeadingWithProbe(
               icon:
@@ -1763,16 +1759,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               probeOk: probe,
             ),
             title: Text(
-              RemoteHostBackends.remoteListLabel(
-                kind,
-                settingsProvider.settings,
-              ),
+              _remoteListText(context, kind, settingsProvider.settings),
               style: TextStyle(
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
             subtitle: Text(
-              'Paired via ${RemoteHostBackends.transportLabel(settingsProvider.settings)}',
+              AppLocalizations.of(context).serverPairedVia(
+                  RemoteHostBackends.transportLabel(settingsProvider.settings)),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1794,16 +1788,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               color: selected ? cs.primary : null,
             ),
             title: Text(
-              RemoteHostBackends.remoteListLabel(
-                kind,
-                settingsProvider.settings,
-              ),
+              _remoteListText(context, kind, settingsProvider.settings),
               style: TextStyle(
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
             subtitle: Text(
-              'Image generation · paired via ${RemoteHostBackends.transportLabel(settingsProvider.settings)}',
+              AppLocalizations.of(context).serverImageGenPairedVia(
+                  RemoteHostBackends.transportLabel(settingsProvider.settings)),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1878,7 +1870,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   color: connected ? Colors.green : cs.primary,
                                   size: 22),
                             _settingsTrailingIconButton(
-                              tooltip: 'Delete',
+                              tooltip: AppLocalizations.of(context).delete,
                               icon: Icons.delete_outline,
                               color: cs.error,
                               onPressed: () => _deleteUsbServerProfile(context),
@@ -1921,7 +1913,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         if (profile.id == activeId)
                           Icon(Icons.check_circle, color: cs.primary, size: 22),
                         _settingsTrailingIconButton(
-                          tooltip: 'Edit',
+                          tooltip: AppLocalizations.of(context).edit,
                           icon: Icons.edit_outlined,
                           onPressed: () => _editServerProfile(context, profile),
                         ),
@@ -1944,14 +1936,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             if (showMore)
               ListTile(
                 leading: Icon(Icons.dns_outlined, color: cs.primary),
-                title: const Text(
-                  'More servers',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                title: Text(
+                  AppLocalizations.of(context).serverMore,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: Text(
                   remote
-                      ? 'Cloud providers and saved phone servers'
-                      : 'Add, rename, or manage all servers',
+                      ? AppLocalizations.of(context).serverMoreRemoteSubtitle
+                      : AppLocalizations.of(context).serverMoreSubtitle,
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
@@ -1963,9 +1955,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ListTile(
               leading: const Icon(Icons.add_rounded),
-              title: const Text('Add Server'),
+              title: Text(AppLocalizations.of(context).serverAdd),
               subtitle: remote
-                  ? const Text('Cloud APIs — local apps stay on Connect')
+                  ? Text(AppLocalizations.of(context).serverAddRemoteSubtitle)
                   : null,
               onTap: () => _quickAddServer(context),
             ),
@@ -2302,11 +2294,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   String _onDeviceSubtitle(SettingsProvider settingsProvider) {
     final kind = settingsProvider.settings.activeProviderKind;
-    if (kind == 'onDeviceMlx') return 'Engine: MLX • Apple Silicon';
+    final l10n = AppLocalizations.of(context);
+    if (kind == 'onDeviceMlx') return l10n.serverEngine('MLX • Apple Silicon');
     if (kind == 'onDeviceGguf') {
-      return 'Engine: ${AppLocalizations.of(context).onDeviceEngineFllamaLabel}';
+      return l10n.serverEngine(l10n.onDeviceEngineFllamaLabel);
     }
-    return OnDeviceEngineLabels.serverIdleSubtitle;
+    if (Platform.isMacOS) return l10n.serverWorksOfflineOn('Mac');
+    if (Platform.isWindows) return l10n.serverWorksOfflineOn('PC');
+    if (Platform.isLinux) return OnDeviceEngineLabels.serverIdleSubtitle;
+    return l10n.serverWorksOffline;
+  }
+
+  /// "On your computer" for a paired computer. On the desktop app itself the
+  /// row names this machine and keeps its own wording.
+  String _remoteStatusText(BuildContext context, {required bool reachable}) {
+    if (DesktopPlatform.isDesktop) {
+      return RemoteHostBackends.remoteStatusSubtitle(reachable: reachable);
+    }
+    final l10n = AppLocalizations.of(context);
+    return reachable
+        ? l10n.serverOnYourComputer
+        : l10n.serverCantReachComputer;
+  }
+
+  /// "LM Studio via Home": the paired computer's app and how it is reached.
+  String _remoteListText(
+      BuildContext context, String kind, AppSettings settings) {
+    if (kind == RemoteHostBackends.lmMiniDesktop) {
+      return RemoteHostBackends.displayName(kind);
+    }
+    return AppLocalizations.of(context).serverNameVia(
+      RemoteHostBackends.displayName(kind),
+      RemoteHostBackends.transportLabel(settings),
+    );
   }
 
   Future<void> _onOnDeviceEngineSelected(
@@ -2762,7 +2782,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           FilledButton(
             onPressed: () {
-              launchUrl(Uri.parse('https://lmmini.com/download.html'),
+              safeLaunchUrl(Uri.parse('https://lmmini.com/download.html'),
                   mode: LaunchMode.externalApplication);
             },
             child: Text(l10n.openLmminiCom),
@@ -3390,7 +3410,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _launchBuyMeACoffee() async {
     final l10n = AppLocalizations.of(context);
     final Uri url = Uri.parse('https://buymeacoffee.com/slimelephant');
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+    if (!await safeLaunchUrl(url, mode: LaunchMode.externalApplication)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.couldNotOpenLink)),
@@ -3890,7 +3910,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   // This opens the app's settings page in iOS Settings
                                   final uri = Uri.parse('app-settings:');
                                   if (await canLaunchUrl(uri)) {
-                                    await launchUrl(uri);
+                                    await safeLaunchUrl(uri);
                                   }
                                 },
                               ),
@@ -4637,7 +4657,7 @@ class _ServerSectionTestAction extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: Text('Test servers', style: style),
+      child: Text(AppLocalizations.of(context).serverTestAll, style: style),
     );
   }
 }

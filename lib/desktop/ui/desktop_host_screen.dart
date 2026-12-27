@@ -1,10 +1,10 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/paywall_feature.dart';
 import '../../pro/pro_features.dart';
@@ -856,7 +856,7 @@ class _DesktopHostScreenState extends State<DesktopHostScreen> {
                     size: 18,
                     color: cs.onSurfaceVariant,
                   ),
-                  onTap: () => launchUrl(
+                  onTap: () => safeLaunchUrl(
                     Uri.parse('https://lmmini.com/download.html#mac-usb'),
                     mode: LaunchMode.externalApplication,
                   ),

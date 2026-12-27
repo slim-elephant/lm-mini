@@ -1,5 +1,5 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../agent/agent_browser.dart';
 import '../l10n/app_localizations.dart';
@@ -151,7 +151,7 @@ class _AgentBrowseTrailState extends State<AgentBrowseTrail> {
     if (!canOpen) return row;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => launchUrl(uri, mode: LaunchMode.externalApplication),
+      onTap: () => safeLaunchUrl(uri, mode: LaunchMode.externalApplication),
       child: row,
     );
   }

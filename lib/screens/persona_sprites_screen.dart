@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -122,13 +123,32 @@ class _PersonaSpritesScreenState extends State<PersonaSpritesScreen> {
     await CharacterCardImportService.deleteSpriteFiles(outfit.sprites.values);
   }
 
+  /// Opens the photo picker. iOS fails the whole pick when it cannot load
+  /// the chosen photo (still in iCloud, or a format it cannot convert);
+  /// that used to surface as an unhandled error report.
+  Future<PlatformFile?> _pickPicture() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: false,
+      );
+      return picked?.files.firstOrNull;
+    } on PlatformException catch (e) {
+      debugPrint('Sprite picture pick failed: ${e.code} ${e.message}');
+      messenger.showSnackBar(const SnackBar(
+        content: Text(
+          "Couldn't load that picture. If it is in iCloud, open it in "
+          'Photos first so it downloads, then try again.',
+        ),
+      ));
+      return null;
+    }
+  }
+
   /// Picks a picture for the scene behind this persona's chats.
   Future<void> _pickScene(SystemPrompt persona) async {
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      withData: false,
-    );
-    final file = picked?.files.firstOrNull;
+    final file = await _pickPicture();
     if (file == null) return;
     final bytes = file.bytes ??
         (file.path != null ? await File(file.path!).readAsBytes() : null);
@@ -193,11 +213,7 @@ class _PersonaSpritesScreenState extends State<PersonaSpritesScreen> {
   Future<void> _replace(String label) async {
     final persona = _persona(context, listen: false);
     if (persona == null) return;
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      withData: false,
-    );
-    final file = picked?.files.firstOrNull;
+    final file = await _pickPicture();
     if (file == null) return;
     final bytes = file.bytes ??
         (file.path != null ? await File(file.path!).readAsBytes() : null);

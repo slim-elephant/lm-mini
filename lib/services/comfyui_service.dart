@@ -1346,6 +1346,14 @@ class ComfyUIService {
           )
           .timeout(const Duration(seconds: 30));
 
+      // LM Studio answers any path it does not know with this text and
+      // status 200: the image address points at the chat server.
+      if (comfyReplyIsFromLmStudio(res.body)) {
+        throw Exception(
+            'The image server address points at LM Studio, not ComfyUI. '
+            'Set the ComfyUI address (usually port 8188) in '
+            'Settings → Image Generation.');
+      }
       if (res.statusCode != 200) {
         throw Exception(
             'ComfyUI /prompt failed: HTTP ${res.statusCode} — ${res.body}');
@@ -2048,3 +2056,7 @@ class _ComfyJobFailed implements Exception {
 
   const _ComfyJobFailed(this.message);
 }
+
+/// Whether [body] is LM Studio's reply to a path it does not serve.
+bool comfyReplyIsFromLmStudio(String body) =>
+    body.contains('Unexpected endpoint or method');

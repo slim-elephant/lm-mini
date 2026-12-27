@@ -8658,4 +8658,130 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get modelNoToolSupport =>
+      'Эта модель не поддерживает использование инструментов.';
+
+  @override
+  String get serverRunOnDevice => 'Запускать ИИ на этом устройстве';
+
+  @override
+  String get serverWorksOffline => 'Работает офлайн — компьютер не нужен';
+
+  @override
+  String serverWorksOfflineOn(String machine) {
+    return 'Работает офлайн на этом $machine';
+  }
+
+  @override
+  String serverEngine(String name) {
+    return 'Движок: $name';
+  }
+
+  @override
+  String get serverOnYourComputer => 'На вашем компьютере';
+
+  @override
+  String get serverCantReachComputer => 'Не удаётся связаться с компьютером';
+
+  @override
+  String get serverPairedTapToUse => 'Сопряжено · нажмите, чтобы использовать';
+
+  @override
+  String serverNameVia(String name, String transport) {
+    return '$name через $transport';
+  }
+
+  @override
+  String serverPairedVia(String transport) {
+    return 'Сопряжено через $transport';
+  }
+
+  @override
+  String serverImageGenPairedVia(String transport) {
+    return 'Генерация изображений · сопряжено через $transport';
+  }
+
+  @override
+  String get serverMore => 'Другие серверы';
+
+  @override
+  String get serverMoreRemoteSubtitle =>
+      'Облачные провайдеры и сохранённые серверы телефона';
+
+  @override
+  String get serverMoreSubtitle =>
+      'Добавить, переименовать или настроить все серверы';
+
+  @override
+  String get serverAdd => 'Добавить сервер';
+
+  @override
+  String get serverAddRemoteSubtitle =>
+      'Облачные API — локальные приложения остаются в Connect';
+
+  @override
+  String get serverTestAll => 'Проверить серверы';
+
+  @override
+  String get settingsTranscriptionSubtitle =>
+      'Загрузки Whisper и расшифрованные файлы';
+
+  @override
+  String get settingsAppleWatchSubtitle =>
+      'Персоны на главном экране часов и показывать ли ответы ассистента в пузыре.';
+
+  @override
+  String get settingsSiriShortcuts => 'Siri и Команды';
+
+  @override
+  String get settingsSiriShortcutsSubtitle =>
+      'Голосовой поиск, голосовой чат, примеры команд и URL-схема lmmini://.';
+
+  @override
+  String get arenaShareSpeedSubtitle =>
+      'Только анонимно: устройство + модель + скорость. Без запросов и ответов.';
+
+  @override
+  String get chatGreetingTitle => 'Здравствуйте!';
+
+  @override
+  String get chatGreetingSubtitle => 'Чем я могу помочь сегодня?';
+
+  @override
+  String get starterChatFiles => 'Чат с файлами';
+
+  @override
+  String get starterTranslate => 'Перевести';
+
+  @override
+  String get starterTranslateSubtitle => 'Вставьте текст и преобразуйте';
+
+  @override
+  String get starterTranscribe => 'Расшифровать';
+
+  @override
+  String get starterTranscribeSubtitle => 'Аудио → текст + вопросы';
+
+  @override
+  String get starterNewPersona => 'Новая персона';
+
+  @override
+  String get starterNewPersonaSubtitle => 'ИИ-аватар + промпт';
+
+  @override
+  String get starterCreate => 'Создать';
+
+  @override
+  String get starterAudioChat => 'Аудиочат';
+
+  @override
+  String get starterImagesTitle => 'Изображения';
+
+  @override
+  String get composerAttach => 'Прикрепить';
+
+  @override
+  String get composerPaste => 'Вставить';
 }

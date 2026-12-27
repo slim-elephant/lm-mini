@@ -1,5 +1,5 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
 import '../utils/web_search_sources.dart';
@@ -61,9 +61,9 @@ class _SearchSourcePileState extends State<SearchSourcePile> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final canExpand = constraints.maxWidth.isFinite;
-        final carouselW = canExpand
-            ? constraints.maxWidth.clamp(80.0, constraints.maxWidth)
-            : 240.0;
+        // Not `clamp(80, maxWidth)`: that throws when there is less than
+        // 80 of room (a narrow header in portrait).
+        final carouselW = canExpand ? constraints.maxWidth : 240.0;
 
         if (_expanded) {
           return SizedBox(
@@ -270,7 +270,7 @@ Future<void> showSearchSourcesDialog(
                         borderRadius: BorderRadius.circular(12),
                         onTap: () {
                           final uri = Uri.tryParse(source.url);
-                          if (uri != null) launchUrl(uri);
+                          if (uri != null) safeLaunchUrl(uri);
                         },
                         child: Padding(
                           padding: const EdgeInsets.all(12),

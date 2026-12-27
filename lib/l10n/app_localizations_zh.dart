@@ -8166,4 +8166,123 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get modelNoToolSupport => '此模型不支持工具调用。';
+
+  @override
+  String get serverRunOnDevice => '在此设备上运行 AI';
+
+  @override
+  String get serverWorksOffline => '离线可用 — 无需电脑';
+
+  @override
+  String serverWorksOfflineOn(String machine) {
+    return '在这台 $machine 上离线可用';
+  }
+
+  @override
+  String serverEngine(String name) {
+    return '引擎：$name';
+  }
+
+  @override
+  String get serverOnYourComputer => '在你的电脑上';
+
+  @override
+  String get serverCantReachComputer => '无法连接到你的电脑';
+
+  @override
+  String get serverPairedTapToUse => '已配对 · 点按使用';
+
+  @override
+  String serverNameVia(String name, String transport) {
+    return '$name（通过 $transport）';
+  }
+
+  @override
+  String serverPairedVia(String transport) {
+    return '通过 $transport 配对';
+  }
+
+  @override
+  String serverImageGenPairedVia(String transport) {
+    return '图像生成 · 通过 $transport 配对';
+  }
+
+  @override
+  String get serverMore => '更多服务器';
+
+  @override
+  String get serverMoreRemoteSubtitle => '云服务商和手机上保存的服务器';
+
+  @override
+  String get serverMoreSubtitle => '添加、重命名或管理所有服务器';
+
+  @override
+  String get serverAdd => '添加服务器';
+
+  @override
+  String get serverAddRemoteSubtitle => '云端 API — 本地应用仍通过 Connect';
+
+  @override
+  String get serverTestAll => '测试服务器';
+
+  @override
+  String get settingsTranscriptionSubtitle => 'Whisper 下载和已转写的文件';
+
+  @override
+  String get settingsAppleWatchSubtitle => '手表主屏幕上的角色，以及助手回复是否使用气泡。';
+
+  @override
+  String get settingsSiriShortcuts => 'Siri 与快捷指令';
+
+  @override
+  String get settingsSiriShortcutsSubtitle =>
+      '语音搜索、语音聊天、示例快捷指令以及 lmmini:// URL 方案。';
+
+  @override
+  String get arenaShareSpeedSubtitle => '仅匿名的设备 + 模型 + 速度。不含提示词或回答。';
+
+  @override
+  String get chatGreetingTitle => '你好！';
+
+  @override
+  String get chatGreetingSubtitle => '今天我能帮你什么？';
+
+  @override
+  String get starterChatFiles => '文件对话';
+
+  @override
+  String get starterTranslate => '翻译';
+
+  @override
+  String get starterTranslateSubtitle => '粘贴文本并转换';
+
+  @override
+  String get starterTranscribe => '转写';
+
+  @override
+  String get starterTranscribeSubtitle => '音频 → 文本 + 问答';
+
+  @override
+  String get starterNewPersona => '新角色';
+
+  @override
+  String get starterNewPersonaSubtitle => 'AI 头像 + 提示词';
+
+  @override
+  String get starterCreate => '创建';
+
+  @override
+  String get starterAudioChat => '语音对话';
+
+  @override
+  String get starterImagesTitle => '图片';
+
+  @override
+  String get composerAttach => '附加';
+
+  @override
+  String get composerPaste => '粘贴';
 }

@@ -85,6 +85,20 @@ class ContextFit {
     return (loadedContextTokens * fitFraction).floor();
   }
 
+  /// The packing mode a send really uses.
+  ///
+  /// [fixedWindow]: the backend's window is set by the app and can't be
+  /// raised (on-device GGUF / MLX, 8192 tokens), and the engine fails the
+  /// whole reply when the prompt is larger. "Off" there would mean a long
+  /// chat simply stops answering, so it rolls instead.
+  static ContextFitMode effectiveMode(
+    ContextFitMode chosen, {
+    required bool fixedWindow,
+  }) =>
+      fixedWindow && chosen == ContextFitMode.off
+          ? ContextFitMode.roll
+          : chosen;
+
   /// [compactSummary] is always kept first when it fits.
   static List<ContextTurn> fit({
     required List<ContextTurn> turns,

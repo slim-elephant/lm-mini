@@ -1,3 +1,4 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import '../agent/agent_tasks.dart';
 import '../widgets/agent_plan_card.dart';
 import 'dart:async';
@@ -512,7 +513,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         );
       }
 
-      // Follow off: keep what the user is reading still while it streams.
+      // Follow off, or the user scrolled during this reply: keep what they
+      // are reading still while it streams.
       if (_scrollController.hasClients) {
         final pos = _scrollController.position;
         final count = chatProvider.currentMessages.length;
@@ -520,6 +522,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             chatProvider.isLoading || chatProvider.isSendingMessage;
         final shift = holdViewShift(
           autoScrollEnabled: autoScrollEnabled,
+          userScrolled: _userScrolled,
           streaming: streaming,
           sameMessageCount: count == _holdLastMessageCount,
           previousMaxExtent: _holdLastMaxExtent ?? pos.maxScrollExtent,
@@ -1160,7 +1163,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                             (settings.selectedModel == null ||
                                 settings.selectedModel!.isEmpty)) ||
                         (isOnDevice && !hasOnDeviceModel)) {
-                      if (!isOnDevice && !_offeredModelSheet) {
+                      // Only offer the picker by itself when it has something
+                      // to pick and nothing is on top. On Mac this pane is
+                      // built at first launch, under the welcome wizard, and
+                      // an empty picker used to open over it.
+                      if (!isOnDevice &&
+                          !_offeredModelSheet &&
+                          settings.hasCompletedOnboarding &&
+                          settingsProvider.chatAvailableModels.isNotEmpty &&
+                          (ModalRoute.of(context)?.isCurrent ?? true)) {
                         _offeredModelSheet = true;
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (!mounted) return;
@@ -4458,7 +4469,7 @@ class _ErrorBanner extends StatelessWidget {
                       onPressed: () async {
                         final uri = Uri.parse('app-settings:');
                         if (await canLaunchUrl(uri)) {
-                          await launchUrl(uri);
+                          await safeLaunchUrl(uri);
                         }
                       },
                     ),
@@ -4694,11 +4705,12 @@ class _EmptyChatGreeting extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child:
-                Text('Greetings!', style: line1, textAlign: TextAlign.center),
+                Text(AppLocalizations.of(context).chatGreetingTitle,
+                    style: line1, textAlign: TextAlign.center),
           ),
           const SizedBox(height: 8),
           Text(
-            'How may I assist you today?',
+            AppLocalizations.of(context).chatGreetingSubtitle,
             style: line2,
             textAlign: TextAlign.center,
             softWrap: true,

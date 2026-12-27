@@ -84,4 +84,48 @@ void main() {
       isTrue,
     );
   });
+
+  group('shouldNoteToolsUnsupported', () {
+    test('a model without tools gets the note', () {
+      final settings = AppSettings(
+        activeProviderKind: 'ollama',
+        selectedModel: 'deepseek-coder:6.7b',
+        enableToolUse: true,
+      );
+      expect(resolver.shouldNoteToolsUnsupported(settings), isTrue);
+    });
+
+    test('no note when the model takes tools', () {
+      final settings = AppSettings(
+        activeProviderKind: 'ollama',
+        selectedModel: 'deepseek-coder:6.7b',
+        enableToolUse: true,
+      );
+      expect(
+        resolver.shouldNoteToolsUnsupported(
+          settings,
+          availableModels: [_model('deepseek-coder:6.7b', tools: true)],
+        ),
+        isFalse,
+      );
+    });
+
+    test('no note when tools are off or no model is chosen', () {
+      expect(
+        resolver.shouldNoteToolsUnsupported(AppSettings(
+          activeProviderKind: 'ollama',
+          selectedModel: 'deepseek-coder:6.7b',
+          enableToolUse: false,
+        )),
+        isFalse,
+      );
+      expect(
+        resolver.shouldNoteToolsUnsupported(AppSettings(
+          activeProviderKind: 'onDeviceGguf',
+          enableToolUse: true,
+        )),
+        isFalse,
+      );
+    });
+  });
 }

@@ -8667,4 +8667,130 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get modelNoToolSupport =>
+      'Dieses Modell unterstützt keine Tool-Nutzung.';
+
+  @override
+  String get serverRunOnDevice => 'KI auf diesem Gerät ausführen';
+
+  @override
+  String get serverWorksOffline => 'Funktioniert offline — kein Computer nötig';
+
+  @override
+  String serverWorksOfflineOn(String machine) {
+    return 'Funktioniert offline auf diesem $machine';
+  }
+
+  @override
+  String serverEngine(String name) {
+    return 'Engine: $name';
+  }
+
+  @override
+  String get serverOnYourComputer => 'Auf deinem Computer';
+
+  @override
+  String get serverCantReachComputer => 'Dein Computer ist nicht erreichbar';
+
+  @override
+  String get serverPairedTapToUse => 'Gekoppelt · zum Verwenden tippen';
+
+  @override
+  String serverNameVia(String name, String transport) {
+    return '$name über $transport';
+  }
+
+  @override
+  String serverPairedVia(String transport) {
+    return 'Gekoppelt über $transport';
+  }
+
+  @override
+  String serverImageGenPairedVia(String transport) {
+    return 'Bildgenerierung · gekoppelt über $transport';
+  }
+
+  @override
+  String get serverMore => 'Weitere Server';
+
+  @override
+  String get serverMoreRemoteSubtitle =>
+      'Cloud-Anbieter und gespeicherte Telefon-Server';
+
+  @override
+  String get serverMoreSubtitle =>
+      'Alle Server hinzufügen, umbenennen oder verwalten';
+
+  @override
+  String get serverAdd => 'Server hinzufügen';
+
+  @override
+  String get serverAddRemoteSubtitle =>
+      'Cloud-APIs — lokale Apps bleiben bei Connect';
+
+  @override
+  String get serverTestAll => 'Server testen';
+
+  @override
+  String get settingsTranscriptionSubtitle =>
+      'Whisper-Downloads und transkribierte Dateien';
+
+  @override
+  String get settingsAppleWatchSubtitle =>
+      'Personas auf dem Startbildschirm der Uhr und ob Antworten des Assistenten eine Sprechblase nutzen.';
+
+  @override
+  String get settingsSiriShortcuts => 'Siri & Kurzbefehle';
+
+  @override
+  String get settingsSiriShortcutsSubtitle =>
+      'Sprachsuche, Sprachchat, Beispiel-Kurzbefehle und das URL-Schema lmmini://.';
+
+  @override
+  String get arenaShareSpeedSubtitle =>
+      'Nur anonym: Gerät + Modell + Geschwindigkeit. Keine Prompts oder Antworten.';
+
+  @override
+  String get chatGreetingTitle => 'Hallo!';
+
+  @override
+  String get chatGreetingSubtitle => 'Wie kann ich dir heute helfen?';
+
+  @override
+  String get starterChatFiles => 'Mit Dateien chatten';
+
+  @override
+  String get starterTranslate => 'Übersetzen';
+
+  @override
+  String get starterTranslateSubtitle => 'Text einfügen und umwandeln';
+
+  @override
+  String get starterTranscribe => 'Transkribieren';
+
+  @override
+  String get starterTranscribeSubtitle => 'Audio → Text + Fragen';
+
+  @override
+  String get starterNewPersona => 'Neue Persona';
+
+  @override
+  String get starterNewPersonaSubtitle => 'KI-Avatar + Prompt';
+
+  @override
+  String get starterCreate => 'Erstellen';
+
+  @override
+  String get starterAudioChat => 'Audio-Chat';
+
+  @override
+  String get starterImagesTitle => 'Bilder';
+
+  @override
+  String get composerAttach => 'Anhängen';
+
+  @override
+  String get composerPaste => 'Einfügen';
 }

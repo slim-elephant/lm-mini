@@ -14,6 +14,8 @@ class TtsAssetSpec {
     required this.requiredFiles,
     this.lexiconFiles = const [],
     this.ruleFstFiles = const [],
+    this.espeakVoiceFrom,
+    this.espeakVoiceTo,
   });
 
   final String id;
@@ -24,6 +26,17 @@ class TtsAssetSpec {
   final List<String> requiredFiles;
   final List<String> lexiconFiles;
   final List<String> ruleFstFiles;
+
+  /// A borrowed Piper voice: after download its pronunciation rules are
+  /// switched from [espeakVoiceFrom] to [espeakVoiceTo] (see
+  /// `PiperVoicePatch`). Null for a voice used as published.
+  final String? espeakVoiceFrom;
+  final String? espeakVoiceTo;
+
+  /// Written next to the model once the switch is done. Without it the pack
+  /// is not ready: it would read the text by the wrong language's rules.
+  String? get espeakVoiceMarker =>
+      espeakVoiceTo == null ? null : 'espeak-voice-$espeakVoiceTo.ok';
 
   String get jobId => 'asset:$id';
 }
@@ -60,6 +73,10 @@ abstract final class TtsLanguageCatalog {
   static const englishId = 'kokoro-en-v0_19';
   static const piperDeId = 'vits-piper-de_DE-thorsten-medium-fp16';
   static const piperRuId = 'vits-piper-ru_RU-irina-medium-fp16';
+
+  /// Esperanto has no Piper voice. This is the Slovak voice "Lili" (CC0),
+  /// whose sounds are nearly the same, read by Esperanto rules.
+  static const piperEoId = 'vits-piper-sk_SK-lili-medium-fp16';
 
   /// English UI ids 0–10. [mapSpeakerId] remaps these onto the multilingual
   /// pack (0 = Alloy, not the legacy `af` dump name).
@@ -137,6 +154,17 @@ abstract final class TtsLanguageCatalog {
       sizeMB: 34,
       requiredFiles: ['tokens.txt'],
     ),
+    piperEoId: TtsAssetSpec(
+      id: piperEoId,
+      engine: TtsEngineKind.vits,
+      url:
+          'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-sk_SK-lili-medium-fp16.tar.bz2',
+      name: 'Piper Esperanto (Lili)',
+      sizeMB: 34,
+      requiredFiles: ['tokens.txt'],
+      espeakVoiceFrom: 'sk',
+      espeakVoiceTo: 'eo',
+    ),
   };
 
   static const languages = <TtsLanguageSpec>[
@@ -199,6 +227,15 @@ abstract final class TtsLanguageCatalog {
       defaultSid: 47,
       voiceLabel: 'Xiaoxiao · Yunxi',
     ),
+    TtsLanguageSpec(
+      id: 'eo',
+      name: 'Esperanto',
+      nativeName: 'Esperanto',
+      flag: '💚',
+      assetId: piperEoId,
+      defaultSid: 0,
+      voiceLabel: 'Lili (beta)',
+    ),
   ];
 
   static TtsLanguageSpec? byId(String? id) {
@@ -227,7 +264,17 @@ abstract final class TtsLanguageCatalog {
     if (RegExp(r'[\u3400-\u9FFF\uF900-\uFAFF]').hasMatch(text)) return 'zh';
     if (RegExp(r'[\u0400-\u04FF]').hasMatch(text)) return 'ru';
 
-    final scores = <String, int>{'de': 0, 'es': 0, 'fr': 0};
+    final scores = <String, int>{'de': 0, 'es': 0, 'fr': 0, 'eo': 0};
+    if (RegExp(r'[ĉĝĥĵŝŭ]', caseSensitive: false).hasMatch(text)) {
+      scores['eo'] = scores['eo']! + 6;
+    }
+    if (RegExp(
+            r'\b(kaj|estas|estis|tio|kiel|kio|ankaŭ|hodiaŭ|saluton|dankon)\b',
+            caseSensitive: false)
+        .hasMatch(text)) {
+      // Above the +2 of the shared "la" / "de" of French and Spanish.
+      scores['eo'] = scores['eo']! + 3;
+    }
     if (RegExp(r'[äöüß]', caseSensitive: false).hasMatch(text)) {
       scores['de'] = scores['de']! + 6;
     }
@@ -302,6 +349,8 @@ abstract final class TtsLanguageCatalog {
         return 'Привет. Вот как я сейчас звучу.';
       case 'zh':
         return '你好。这就是我现在的声音。';
+      case 'eo':
+        return 'Saluton. Jen kiel mi nun sonas.';
       default:
         return 'Hello. This is how I sound now.';
     }
@@ -367,6 +416,10 @@ abstract final class TtsLanguageCatalog {
       case 'ru':
         return const [
           {'id': 0, 'code': 'irina', 'name': 'Irina', 'gender': 'female'},
+        ];
+      case 'eo':
+        return const [
+          {'id': 0, 'code': 'lili', 'name': 'Lili', 'gender': 'female'},
         ];
       default:
         return englishSpeakers;

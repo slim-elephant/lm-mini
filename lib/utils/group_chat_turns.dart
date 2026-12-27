@@ -4,6 +4,21 @@ import '../models/group_chat_participant.dart';
 /// Where a chat turn's reply comes from.
 enum ChatReplyRoute { group, onDevice, network }
 
+/// What a send does to the chat's stored server session
+/// (`previous_response_id`) before it goes out.
+enum SessionCheck {
+  /// Nothing: the chat-level session is not used (group chats keep one per
+  /// participant).
+  none,
+
+  /// The reply is made on this device, so a stored server session will be
+  /// missing this turn: drop it, once.
+  dropServerSession,
+
+  /// Drop it when the selected server model differs from the last one used.
+  modelChange,
+}
+
 /// Pure helpers for group-chat turns: routing order, which messages a
 /// participant sees, regenerate / session bookkeeping and loop caps.
 abstract final class GroupChatTurns {
@@ -21,6 +36,22 @@ abstract final class GroupChatTurns {
     if (isOnDeviceKind(providerKind)) return ChatReplyRoute.onDevice;
     return ChatReplyRoute.network;
   }
+
+  /// The session check that goes with [replyRoute].
+  ///
+  /// The model compared for [SessionCheck.modelChange] is the globally
+  /// selected server model. A group chat's replies come from its
+  /// participants' models and an on-device chat's from the local model, so
+  /// comparing there reported "Model changed" on every turn.
+  static SessionCheck sessionCheck({
+    required bool isGroupChat,
+    required String? providerKind,
+  }) =>
+      switch (replyRoute(isGroupChat: isGroupChat, providerKind: providerKind)) {
+        ChatReplyRoute.group => SessionCheck.none,
+        ChatReplyRoute.onDevice => SessionCheck.dropServerSession,
+        ChatReplyRoute.network => SessionCheck.modelChange,
+      };
 
   /// Backends that run on this device (no server).
   static bool isOnDeviceKind(String? kind) =>

@@ -3,7 +3,7 @@ description: "A companion app for LM Studio, Ollama and oMLX that lets you chat 
 
 publish_to: 'none'
 
-version: 1.11.1+188
+version: 1.11.2+191
 
 environment:
   sdk: '>=3.6.0 <4.0.0'

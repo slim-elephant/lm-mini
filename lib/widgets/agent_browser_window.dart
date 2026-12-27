@@ -1,8 +1,8 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../agent/agent_browser.dart';
@@ -330,7 +330,7 @@ class _AgentBrowserHostState extends State<AgentBrowserHost> {
                   icon: Icons.open_in_new_rounded,
                   label: l10n.agentBrowserOpenExternal,
                   color: onSurface,
-                  onTap: () => launchUrl(Uri.parse(_browser.url),
+                  onTap: () => safeLaunchUrl(Uri.parse(_browser.url),
                       mode: LaunchMode.externalApplication),
                 ),
               _HeaderButton(

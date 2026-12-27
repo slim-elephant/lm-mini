@@ -8580,4 +8580,128 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get modelNoToolSupport => 'This model doesn\'t support tool use.';
+
+  @override
+  String get serverRunOnDevice => 'Run AI on this device';
+
+  @override
+  String get serverWorksOffline => 'Works offline — no computer needed';
+
+  @override
+  String serverWorksOfflineOn(String machine) {
+    return 'Works offline on this $machine';
+  }
+
+  @override
+  String serverEngine(String name) {
+    return 'Engine: $name';
+  }
+
+  @override
+  String get serverOnYourComputer => 'On your computer';
+
+  @override
+  String get serverCantReachComputer => 'Can\'t reach your computer';
+
+  @override
+  String get serverPairedTapToUse => 'Paired · tap to use';
+
+  @override
+  String serverNameVia(String name, String transport) {
+    return '$name via $transport';
+  }
+
+  @override
+  String serverPairedVia(String transport) {
+    return 'Paired via $transport';
+  }
+
+  @override
+  String serverImageGenPairedVia(String transport) {
+    return 'Image generation · paired via $transport';
+  }
+
+  @override
+  String get serverMore => 'More servers';
+
+  @override
+  String get serverMoreRemoteSubtitle =>
+      'Cloud providers and saved phone servers';
+
+  @override
+  String get serverMoreSubtitle => 'Add, rename, or manage all servers';
+
+  @override
+  String get serverAdd => 'Add Server';
+
+  @override
+  String get serverAddRemoteSubtitle =>
+      'Cloud APIs — local apps stay on Connect';
+
+  @override
+  String get serverTestAll => 'Test servers';
+
+  @override
+  String get settingsTranscriptionSubtitle =>
+      'Whisper downloads and transcribed files';
+
+  @override
+  String get settingsAppleWatchSubtitle =>
+      'Personas on the watch home screen, and whether assistant replies use a bubble.';
+
+  @override
+  String get settingsSiriShortcuts => 'Siri & Shortcuts';
+
+  @override
+  String get settingsSiriShortcutsSubtitle =>
+      'Voice search, voice chat, sample Shortcuts, and the lmmini:// URL scheme.';
+
+  @override
+  String get arenaShareSpeedSubtitle =>
+      'Anonymous device + model + speed only. No prompts or answers.';
+
+  @override
+  String get chatGreetingTitle => 'Greetings!';
+
+  @override
+  String get chatGreetingSubtitle => 'How may I assist you today?';
+
+  @override
+  String get starterChatFiles => 'Chat Files';
+
+  @override
+  String get starterTranslate => 'Translate';
+
+  @override
+  String get starterTranslateSubtitle => 'Paste text and convert';
+
+  @override
+  String get starterTranscribe => 'Transcribe';
+
+  @override
+  String get starterTranscribeSubtitle => 'Audio → text + Q&A';
+
+  @override
+  String get starterNewPersona => 'New Persona';
+
+  @override
+  String get starterNewPersonaSubtitle => 'AI avatar + prompt';
+
+  @override
+  String get starterCreate => 'Create';
+
+  @override
+  String get starterAudioChat => 'Audio Chat';
+
+  @override
+  String get starterImagesTitle => 'Images';
+
+  @override
+  String get composerAttach => 'Attach';
+
+  @override
+  String get composerPaste => 'Paste';
 }

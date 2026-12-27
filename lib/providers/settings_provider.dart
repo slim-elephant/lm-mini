@@ -446,6 +446,8 @@ class SettingsProvider with ChangeNotifier {
         () => KokoroModelManager().downloadAsset(TtsLanguageCatalog.piperDeId));
     resume(ModelDownloadJobIds.piperRu,
         () => KokoroModelManager().downloadAsset(TtsLanguageCatalog.piperRuId));
+    resume(ModelDownloadJobIds.piperEo,
+        () => KokoroModelManager().downloadAsset(TtsLanguageCatalog.piperEoId));
     for (final spec in WhisperModelManager.catalog) {
       resume(spec.jobId,
           () => WhisperModelManager.instance.downloadModel(spec.id));

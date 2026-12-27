@@ -8622,4 +8622,130 @@ class AppLocalizationsDa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get modelNoToolSupport =>
+      'Denne model understøtter ikke brug af værktøjer.';
+
+  @override
+  String get serverRunOnDevice => 'Kør AI på denne enhed';
+
+  @override
+  String get serverWorksOffline => 'Virker offline — ingen computer nødvendig';
+
+  @override
+  String serverWorksOfflineOn(String machine) {
+    return 'Virker offline på denne $machine';
+  }
+
+  @override
+  String serverEngine(String name) {
+    return 'Motor: $name';
+  }
+
+  @override
+  String get serverOnYourComputer => 'På din computer';
+
+  @override
+  String get serverCantReachComputer => 'Kan ikke nå din computer';
+
+  @override
+  String get serverPairedTapToUse => 'Parret · tryk for at bruge';
+
+  @override
+  String serverNameVia(String name, String transport) {
+    return '$name via $transport';
+  }
+
+  @override
+  String serverPairedVia(String transport) {
+    return 'Parret via $transport';
+  }
+
+  @override
+  String serverImageGenPairedVia(String transport) {
+    return 'Billedgenerering · parret via $transport';
+  }
+
+  @override
+  String get serverMore => 'Flere servere';
+
+  @override
+  String get serverMoreRemoteSubtitle =>
+      'Cloud-udbydere og gemte telefonservere';
+
+  @override
+  String get serverMoreSubtitle =>
+      'Tilføj, omdøb eller administrer alle servere';
+
+  @override
+  String get serverAdd => 'Tilføj server';
+
+  @override
+  String get serverAddRemoteSubtitle =>
+      'Cloud-API\'er — lokale apps bliver på Connect';
+
+  @override
+  String get serverTestAll => 'Test servere';
+
+  @override
+  String get settingsTranscriptionSubtitle =>
+      'Whisper-downloads og transskriberede filer';
+
+  @override
+  String get settingsAppleWatchSubtitle =>
+      'Personaer på urets startskærm, og om assistentens svar vises i en boble.';
+
+  @override
+  String get settingsSiriShortcuts => 'Siri og Genveje';
+
+  @override
+  String get settingsSiriShortcutsSubtitle =>
+      'Stemmesøgning, stemmechat, eksempler på genveje og URL-skemaet lmmini://.';
+
+  @override
+  String get arenaShareSpeedSubtitle =>
+      'Kun anonym enhed + model + hastighed. Ingen prompts eller svar.';
+
+  @override
+  String get chatGreetingTitle => 'Hej!';
+
+  @override
+  String get chatGreetingSubtitle => 'Hvad kan jeg hjælpe dig med i dag?';
+
+  @override
+  String get starterChatFiles => 'Chat med filer';
+
+  @override
+  String get starterTranslate => 'Oversæt';
+
+  @override
+  String get starterTranslateSubtitle => 'Indsæt tekst og oversæt';
+
+  @override
+  String get starterTranscribe => 'Transskriber';
+
+  @override
+  String get starterTranscribeSubtitle => 'Lyd → tekst + spørgsmål';
+
+  @override
+  String get starterNewPersona => 'Ny persona';
+
+  @override
+  String get starterNewPersonaSubtitle => 'AI-avatar + prompt';
+
+  @override
+  String get starterCreate => 'Opret';
+
+  @override
+  String get starterAudioChat => 'Lydchat';
+
+  @override
+  String get starterImagesTitle => 'Billeder';
+
+  @override
+  String get composerAttach => 'Vedhæft';
+
+  @override
+  String get composerPaste => 'Indsæt';
 }

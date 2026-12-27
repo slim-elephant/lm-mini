@@ -149,6 +149,40 @@ class _MessageInputState extends State<MessageInput> {
     );
   }
 
+  /// Tools are on but the chosen model cannot call them: the expanded bars
+  /// and the MCP sheet say so, instead of leaving the chips unexplained.
+  bool get _showToolsUnsupportedNote {
+    final settings = widget.settings;
+    if (settings == null) return false;
+    return ToolSupportResolver.instance.shouldNoteToolsUnsupported(
+      settings,
+      availableModels: widget.availableModels,
+    );
+  }
+
+  Widget _toolsUnsupportedNote(ColorScheme colorScheme, AppLocalizations l10n) {
+    return Padding(
+      key: const ValueKey('tools-unsupported-note'),
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline,
+              size: 13, color: colorScheme.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              l10n.modelNoToolSupport,
+              style: TextStyle(
+                fontSize: 11,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Whether Pro Search icon should be visible (premium user with tool use capable).
   /// Hidden when the user has explicitly preferred SearXNG.
   /// Available on every tool-capable provider (LM Studio, Ollama, cloud, on-device).
@@ -1325,12 +1359,13 @@ class _MessageInputState extends State<MessageInput> {
           const SizedBox(height: 4),
           _buildFullMcpBar(colorScheme, l10n),
         ],
+        if (_showToolsUnsupportedNote) _toolsUnsupportedNote(colorScheme, l10n),
       ],
     );
   }
 
   Widget _buildExpandedMcpOnly(ColorScheme colorScheme, AppLocalizations l10n) {
-    return Row(
+    final bar = Row(
       children: [
         Expanded(child: _buildFullMcpBar(colorScheme, l10n)),
         GestureDetector(
@@ -1339,6 +1374,11 @@ class _MessageInputState extends State<MessageInput> {
           child: _expandCaretIcon(colorScheme, expanded: true),
         ),
       ],
+    );
+    if (!_showToolsUnsupportedNote) return bar;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [bar, _toolsUnsupportedNote(colorScheme, l10n)],
     );
   }
 
@@ -2456,13 +2496,13 @@ class _MessageInputState extends State<MessageInput> {
     final actionChips = <Widget>[
       _DesktopActionChip(
         icon: Icons.attach_file_rounded,
-        label: 'Attach',
+        label: l10n.composerAttach,
         iconOnly: true,
         onTap: widget.isLoading ? null : _showAttachmentMenu,
       ),
       _DesktopActionChip(
         icon: Icons.content_paste_rounded,
-        label: 'Paste',
+        label: l10n.composerPaste,
         iconOnly: true,
         onTap: widget.isLoading
             ? null
@@ -2879,6 +2919,12 @@ class _MessageInputState extends State<MessageInput> {
                       ),
                 ),
               ),
+              if (_showToolsUnsupportedNote)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: _toolsUnsupportedNote(
+                      Theme.of(ctx).colorScheme, AppLocalizations.of(ctx)),
+                ),
               ...tiles,
               const SizedBox(height: 8),
             ],
@@ -3332,7 +3378,7 @@ class DesktopChatStarterCards extends StatelessWidget {
     return [
       _StarterAction(
         type: _StarterActionType.chatFiles,
-        title: 'Chat Files',
+        title: l10n.starterChatFiles,
         subtitle: 'PDF, MD, Excel, CSV…',
         chipIcon: Icons.description_outlined,
         chipLabel: l10n.starterAttach,
@@ -3343,10 +3389,10 @@ class DesktopChatStarterCards extends StatelessWidget {
       ),
       _StarterAction(
         type: _StarterActionType.translate,
-        title: 'Translate',
-        subtitle: 'Paste text and convert',
+        title: l10n.starterTranslate,
+        subtitle: l10n.starterTranslateSubtitle,
         chipIcon: Icons.translate_rounded,
-        chipLabel: 'Translate',
+        chipLabel: l10n.starterTranslate,
         gradient: [softFill, wash],
         accent: mutedAccent,
         icon: Icons.g_translate_rounded,
@@ -3354,10 +3400,10 @@ class DesktopChatStarterCards extends StatelessWidget {
       ),
       _StarterAction(
         type: _StarterActionType.transcribe,
-        title: 'Transcribe',
-        subtitle: 'Audio → text + Q&A',
+        title: l10n.starterTranscribe,
+        subtitle: l10n.starterTranscribeSubtitle,
         chipIcon: Icons.transcribe_rounded,
-        chipLabel: 'Transcribe',
+        chipLabel: l10n.starterTranscribe,
         gradient: [softFill, wash],
         accent: mutedAccent,
         icon: Icons.mic_rounded,
@@ -3365,8 +3411,8 @@ class DesktopChatStarterCards extends StatelessWidget {
       ),
       _StarterAction(
         type: _StarterActionType.generatePersona,
-        title: 'New Persona',
-        subtitle: 'AI avatar + prompt',
+        title: l10n.starterNewPersona,
+        subtitle: l10n.starterNewPersonaSubtitle,
         chipIcon: Icons.auto_awesome_rounded,
         chipLabel: l10n.createLabel,
         gradient: [softFill, wash],
@@ -3565,7 +3611,7 @@ class ChatStarterTiles extends StatelessWidget {
     final actions = <_StarterAction>[
       _StarterAction(
         type: _StarterActionType.chatFiles,
-        title: 'Chat Files',
+        title: l10n.starterChatFiles,
         subtitle: 'PDF, MD, Excel, CSV…',
         chipIcon: Icons.description_outlined,
         chipLabel: l10n.starterAttach,
@@ -3579,8 +3625,8 @@ class ChatStarterTiles extends StatelessWidget {
       ),
       _StarterAction(
         type: _StarterActionType.translate,
-        title: 'Translate',
-        subtitle: 'Paste text and convert',
+        title: l10n.starterTranslate,
+        subtitle: l10n.starterTranslateSubtitle,
         chipIcon: Icons.translate_rounded,
         chipLabel: 'Prompt',
         gradient: [
@@ -3593,8 +3639,8 @@ class ChatStarterTiles extends StatelessWidget {
       ),
       _StarterAction(
         type: _StarterActionType.transcribe,
-        title: 'Transcribe',
-        subtitle: 'Audio → text + Q&A',
+        title: l10n.starterTranscribe,
+        subtitle: l10n.starterTranscribeSubtitle,
         chipIcon: Icons.transcribe_rounded,
         chipLabel: 'OnDevice',
         gradient: [
@@ -3607,7 +3653,7 @@ class ChatStarterTiles extends StatelessWidget {
       ),
       _StarterAction(
         type: _StarterActionType.audioChat,
-        title: 'Audio Chat',
+        title: l10n.starterAudioChat,
         subtitle: l10n.voiceMode,
         chipIcon: Icons.mic_none_rounded,
         chipLabel: l10n.starterMode,
@@ -3621,10 +3667,10 @@ class ChatStarterTiles extends StatelessWidget {
       ),
       _StarterAction(
         type: _StarterActionType.generatePersona,
-        title: 'New Persona',
-        subtitle: 'AI avatar + prompt',
+        title: l10n.starterNewPersona,
+        subtitle: l10n.starterNewPersonaSubtitle,
         chipIcon: Icons.auto_awesome_rounded,
-        chipLabel: 'Create',
+        chipLabel: l10n.starterCreate,
         gradient: [
           const Color(0xFF7C4DFF).withValues(alpha: isDark ? 0.16 : 0.18),
           wash,
@@ -3640,7 +3686,7 @@ class ChatStarterTiles extends StatelessWidget {
         1,
         _StarterAction(
           type: _StarterActionType.images,
-          title: 'Images',
+          title: l10n.starterImagesTitle,
           subtitle: l10n.photoLibrary,
           chipIcon: Icons.image_outlined,
           chipLabel: l10n.starterImages,

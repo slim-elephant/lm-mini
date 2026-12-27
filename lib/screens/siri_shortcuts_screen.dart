@@ -1,6 +1,6 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../pro/pro_features.dart';
 import '../utils/layout_utils.dart';
@@ -109,7 +109,7 @@ class SiriShortcutsScreen extends StatelessWidget {
 
   Future<void> _openExternal(BuildContext context, String url) async {
     final uri = Uri.parse(url);
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+    if (!await safeLaunchUrl(uri, mode: LaunchMode.externalApplication)) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not open $url')),

@@ -21,6 +21,7 @@ abstract final class ModelDownloadJobIds {
   static const kokoroMulti = 'asset:kokoro-multi-lang-v1_0';
   static const piperDe = 'asset:vits-piper-de_DE-thorsten-medium-fp16';
   static const piperRu = 'asset:vits-piper-ru_RU-irina-medium-fp16';
+  static const piperEo = 'asset:vits-piper-sk_SK-lili-medium-fp16';
 
   /// Legacy id kept so interrupted tiny downloads still resume.
   static const whisper = whisperTiny;

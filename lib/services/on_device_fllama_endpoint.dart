@@ -35,6 +35,9 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
   /// [fllama.fllamaCancelInference] when the user taps Stop.
   int? _activeRequestId;
 
+  /// Set by [cancel]: an empty finish after it is a stop, not a failure.
+  bool _cancelRequested = false;
+
   /// Every request still generating, on any endpoint.
   static final Set<int> _running = <int>{};
 
@@ -364,13 +367,46 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
               previous.isEmpty &&
               responseJson.trim().isEmpty &&
               response.trim().isNotEmpty) {
-            debugPrint('OnDeviceFllama: engine error: $response');
+            // The text can be stray bytes (see [isReadableEngineError]):
+            // keep them for the error log.
+            debugPrint('OnDeviceFllama: engine error: $response '
+                '(${engineErrorBytesForLog(response)}; '
+                'msgs=${messages.length} ctx=$contextSize)');
             final finished = _activeRequestId;
             if (finished != null) _running.remove(finished);
             _activeRequestId = null;
             controller.addError(OnDeviceEngineError(
-              describeFllamaError(response, hadImages: hasImages),
+              describeFllamaError(
+                response,
+                hadImages: hasImages,
+                promptNearContextLimit:
+                    fllamaPromptNearContextLimit(messages, contextSize),
+              ),
               response,
+            ));
+            controller.close();
+            return;
+          }
+          if (done &&
+              fllamaFinishedWithoutReply(
+                response: response,
+                responseJson: responseJson,
+                streamedAny: previous.isNotEmpty,
+                cancelled: _cancelRequested,
+              )) {
+            debugPrint('OnDeviceFllama: finished with no reply and no '
+                'error text (msgs=${messages.length} ctx=$contextSize)');
+            final finished = _activeRequestId;
+            if (finished != null) _running.remove(finished);
+            _activeRequestId = null;
+            controller.addError(OnDeviceEngineError(
+              describeFllamaError(
+                '',
+                hadImages: hasImages,
+                promptNearContextLimit:
+                    fllamaPromptNearContextLimit(messages, contextSize),
+              ),
+              '',
             ));
             controller.close();
             return;
@@ -411,6 +447,7 @@ class OnDeviceFllamaEndpoint implements LLMEndpoint {
   /// Cancel any in-flight inference on this endpoint. Safe to call when no
   /// request is active.
   void cancel() {
+    _cancelRequested = true;
     final id = _activeRequestId;
     if (id != null) {
       try {

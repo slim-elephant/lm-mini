@@ -57,6 +57,41 @@ void main() {
     });
   });
 
+  group('sessionCheck', () {
+    test('a group chat never compares the global model', () {
+      // Ticket: global provider was a cloud API ("hermes-agent"), the
+      // group's participant an on-device Gemma; every send logged
+      // "Model changed" and dropped the session.
+      for (final kind in ['cloud', 'lmStudio', 'onDeviceGguf', null]) {
+        expect(
+          GroupChatTurns.sessionCheck(isGroupChat: true, providerKind: kind),
+          SessionCheck.none,
+          reason: '$kind',
+        );
+      }
+    });
+
+    test('an on-device chat drops a server session, no model compare', () {
+      for (final kind in ['onDeviceGguf', 'onDeviceMlx', 'appleIntelligence']) {
+        expect(
+          GroupChatTurns.sessionCheck(isGroupChat: false, providerKind: kind),
+          SessionCheck.dropServerSession,
+          reason: kind,
+        );
+      }
+    });
+
+    test('server chats still detect a model switch', () {
+      for (final kind in ['lmStudio', 'cloud', 'ollama', null]) {
+        expect(
+          GroupChatTurns.sessionCheck(isGroupChat: false, providerKind: kind),
+          SessionCheck.modelChange,
+          reason: '$kind',
+        );
+      }
+    });
+  });
+
   test('two on-device participants must run sequentially', () {
     expect(GroupChatTurns.mustRunSequentially(['onDeviceGguf', 'lmStudio']),
         isFalse);

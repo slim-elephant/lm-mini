@@ -299,6 +299,10 @@ void _installErrorHandlers() {
       debugPrint('⚠️ [ignored] $error');
       return true;
     }
+    if (ErrorReportService.isFrameworkSelectionGlitch(error, stack)) {
+      debugPrint('⚠️ [selection] $error');
+      return true;
+    }
     ErrorReportService.instance.capture(error, stack, source: 'platform');
     SupportTicketFlow.scheduleUncaughtPrompt();
     return !kDebugMode;

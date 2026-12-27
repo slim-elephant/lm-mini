@@ -159,6 +159,35 @@ void main() {
     expect(text, contains('User: What next?'));
   });
 
+  test('a fixed on-device window is always packed', () {
+    expect(
+      ContextFit.effectiveMode(ContextFitMode.off, fixedWindow: true),
+      ContextFitMode.roll,
+    );
+    expect(
+      ContextFit.effectiveMode(ContextFitMode.cutMiddle, fixedWindow: true),
+      ContextFitMode.cutMiddle,
+    );
+    // Servers keep "off": the user sets their window.
+    expect(
+      ContextFit.effectiveMode(ContextFitMode.off, fixedWindow: false),
+      ContextFitMode.off,
+    );
+    // 26 long turns against 8192: "off" sent all of it, roll fits it.
+    final long = turns(26, chars: 2400);
+    final budget = ContextFit.budgetFor(8192);
+    final sent = ContextFit.fit(
+      turns: long,
+      maxTokens: budget,
+      mode: ContextFit.effectiveMode(ContextFitMode.off, fixedWindow: true),
+    );
+    expect(sent.length, lessThan(long.length));
+    expect(
+      sent.fold<int>(0, (n, t) => n + ContextFit.estimateTokens(t.text)),
+      lessThanOrEqualTo(budget),
+    );
+  });
+
   test('zero budget keeps summary only', () {
     final fitted = ContextFit.fit(
       turns: turns(4, chars: 40),

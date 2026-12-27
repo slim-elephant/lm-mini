@@ -5,7 +5,7 @@ void main() {
   test('app languages match Settings order', () {
     expect(
       TtsLanguageCatalog.languages.map((l) => l.id).toList(),
-      ['en', 'es', 'de', 'fr', 'ru', 'zh'],
+      ['en', 'es', 'de', 'fr', 'ru', 'zh', 'eo'],
     );
   });
 
@@ -18,6 +18,10 @@ void main() {
     expect(TtsLanguageCatalog.detect('Bonjour, ça va ?'), 'fr');
     expect(TtsLanguageCatalog.detect('¿Dónde está la estación?'), 'es');
     expect(TtsLanguageCatalog.detect('Hello', requested: 'fr-FR'), 'fr');
+    expect(TtsLanguageCatalog.detect('Ĉu vi ŝatus aŭdi pli?'), 'eo');
+    expect(TtsLanguageCatalog.detect('La vetero estas bela kaj varma'), 'eo');
+    // Spanish and French keep their own words.
+    expect(TtsLanguageCatalog.detect('La casa es grande pero vieja'), 'es');
   });
 
   test('picks a ready language instead of English when en is missing', () {

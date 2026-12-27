@@ -1,3 +1,4 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import 'package:flutter/material.dart';
 import 'package:lm_mini_premium/lm_mini_premium.dart';
 import 'package:provider/provider.dart';
@@ -853,7 +854,7 @@ class _OllamaCatalogSheetState extends State<_OllamaCatalogSheet> {
   Future<void> _openLibrary() async {
     final uri = Uri.parse('https://ollama.com/library');
     if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      await safeLaunchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 

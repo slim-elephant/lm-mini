@@ -62,6 +62,19 @@ class ErrorReportService {
         ServerBusyError.matches(error);
   }
 
+  /// A null check inside Flutter's own text-selection bookkeeping
+  /// (`selectable_region.dart`), thrown from a microtask when a message
+  /// leaves the list while its selectable text is being registered, as
+  /// happens during streaming. None of our code is on the stack and the
+  /// screen is unaffected; it only produced a "report this error" prompt.
+  static bool isFrameworkSelectionGlitch(Object? error, StackTrace? stack) {
+    if (error == null || stack == null) return false;
+    if (!error.toString().contains('Null check operator')) return false;
+    final trace = stack.toString();
+    return trace.contains('selectable_region.dart') &&
+        !trace.contains('package:lm_mini/');
+  }
+
   void capture(
     Object error,
     StackTrace? stack, {

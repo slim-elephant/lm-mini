@@ -2,13 +2,31 @@
 
 All notable changes to LM Mini will be documented in this file.
 
-## [Unreleased]
+## [1.11.2] - 2026-12-26
+
+- Esperanto voice (beta) for reading replies aloud: Settings → Voice. No Esperanto voice exists yet, so this borrows a Slovak voice and reads the text by Esperanto rules. The download is about 34 MB
+- Expanding the tool bar under the message field now says "This model doesn't support tool use" when tools are on but the chosen model can't call them
+- Scrolling while a reply is being written now keeps the text where you put it, instead of it sliding up with every new line. Following resumes when you return to the latest words or send again
+- Fixes Copy on a selected part of a reply copying a much larger part of the message, starting earlier in the reply
+- The status above a reply no longer repeats "Processing prompt", "Using tools" and "Searching" for every search the model makes; each shows once, with the current step last
+- More of the app follows the chosen language: the server rows and several descriptions on the Settings page, the greeting and the starter cards on an empty chat were English in every language
+
+## [1.11.1] - 2026-12-19
 
 - New interface languages: Danish and Esperanto (Settings → Language). Both are first translations and are being proofread
 - Fixes the Live Activity staying on screen after stopping a reply from an on-device model
 - Fixes the tool buttons (Pro Search, Sandbox and others) missing in a chat with an on-device model when the server used before it had a model without tools
-
-## [1.11.1] - 2026-12-18
+- Show Runtime Info now shows speed, token count and time to first token for on-device models
+- Long chats with on-device models now drop the oldest turns instead of the reply failing, and a stopped model no longer shows a meaningless error code
+- Group chats with on-device participants no longer reset the chat session on every message
+- Ollama models that can't think no longer fail with "does not support thinking" when Think is on
+- DeepSeek web search and other tools no longer fail with "reasoning_content must be passed back", including when Think is off or DeepSeek was added as a custom server
+- Fixes the status above a reply filling up with repeated "Thinking" and "Writing response" lines on Unsloth and similar servers
+- Fixes a crash ("Invalid argument(s): 80.0") when web-search source icons had little room, as in portrait on iPhone
+- Links that failed to open with "Error while launching" now open in the browser instead
+- Choosing a character picture that iOS cannot load now shows a message instead of an error report
+- When the image address points at LM Studio instead of ComfyUI, the app now says so
+- A harmless text-selection glitch during streaming no longer asks you to report an error
 
 **Connecting to a computer**
 

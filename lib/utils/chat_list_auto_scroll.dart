@@ -40,11 +40,16 @@ bool shouldRepinToLatest({
 /// up — the latest words stay in view whatever the setting. Shifting by the
 /// growth keeps what the user is reading in place.
 ///
-/// Returns 0 (don't move) when following is on, nothing is streaming, a
+/// The same holds with following on once the user has dragged the list
+/// ([userScrolled]): from then on that reply stays where they put it, until
+/// they return to the latest words or send again.
+///
+/// Returns 0 (don't move) when the view is following, nothing is streaming, a
 /// message was added or removed (keep the normal jump to new messages), or
 /// the framework already corrected the offset by itself.
 double holdViewShift({
   required bool autoScrollEnabled,
+  bool userScrolled = false,
   required bool streaming,
   required bool sameMessageCount,
   required double previousMaxExtent,
@@ -52,11 +57,11 @@ double holdViewShift({
   required double previousPixels,
   required double pixels,
 }) {
-  if (autoScrollEnabled || !streaming || !sameMessageCount) return 0;
+  final following = autoScrollEnabled && !userScrolled;
+  if (following || !streaming || !sameMessageCount) return 0;
   final grew = maxExtent - previousMaxExtent;
   if (grew <= 0.5) return 0;
   // Already compensated (e.g. offscreen growth corrected by the sliver).
   if ((pixels - previousPixels).abs() > 0.5) return 0;
   return grew;
 }
-

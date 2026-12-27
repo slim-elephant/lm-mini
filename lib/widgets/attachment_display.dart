@@ -1,6 +1,6 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models/feature_request.dart';
 import '../services/feature_attachment_service.dart';
@@ -54,7 +54,7 @@ class AttachmentDisplay extends StatelessWidget {
 
     final uri = Uri.tryParse(a.url);
     if (uri == null) return;
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final ok = await safeLaunchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not open attachment.')),

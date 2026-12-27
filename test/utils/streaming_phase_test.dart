@@ -51,4 +51,28 @@ void main() {
       isTrue,
     );
   });
+
+  test('tool rounds reuse their lines instead of stacking them', () {
+    final log = <String>[];
+    StreamingPhase.record(log, StreamingPhase.loadingModel);
+    for (var round = 0; round < 5; round++) {
+      StreamingPhase.record(log, StreamingPhase.processingPrompt);
+      StreamingPhase.record(log, StreamingPhase.usingTools);
+      StreamingPhase.record(log, StreamingPhase.searching);
+    }
+    expect(log, [
+      StreamingPhase.loadingModel,
+      StreamingPhase.processingPrompt,
+      StreamingPhase.usingTools,
+      StreamingPhase.searching,
+    ]);
+
+    // The stage in progress is always the last line.
+    StreamingPhase.record(log, StreamingPhase.processingPrompt);
+    expect(log.last, StreamingPhase.processingPrompt);
+    expect(log.length, 4);
+    StreamingPhase.record(log, StreamingPhase.writing);
+    expect(log.last, StreamingPhase.writing);
+    expect(log.length, 5);
+  });
 }

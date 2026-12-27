@@ -1,3 +1,4 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import '../agent/agent_browser.dart';
 import '../agent/agent_files.dart';
 import '../agent/agent_task.dart';
@@ -18,7 +19,6 @@ import 'package:flutter_highlight/themes/atom-one-light.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:open_file/open_file.dart';
 import 'math_markdown.dart';
 import '../models/chat_message.dart';
@@ -575,7 +575,7 @@ class MessageBubble extends StatelessWidget {
                           ),
                           onTapLink: (text, href, title) {
                             if (href != null) {
-                              launchUrl(Uri.parse(href));
+                              safeLaunchUrl(Uri.parse(href));
                             }
                           },
                           styleSheet: MarkdownStyleSheet(

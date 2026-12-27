@@ -21,6 +21,8 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 
+import 'context_fit.dart';
+
 /// What fllama writes in place of a picture.
 const String kFllamaMediaMarker = '<__media__>';
 
@@ -72,9 +74,78 @@ String neutralizeMediaMarkers(String text) {
   return text.replaceAll(kFllamaMediaMarker, '<__media__ >');
 }
 
+/// Shown when the engine stopped and its own reason can't be read.
+const String kOnDeviceStoppedUnexpectedly =
+    'The on-device model stopped unexpectedly. Try again; if it keeps '
+    'happening, start a new chat or pick a smaller model.';
+
+/// Whether [raw] reads as an error message and not as stray bytes.
+///
+/// fllama hands its error text to Dart through an asynchronous callback
+/// (`NativeCallable.listener`), and the C++ side frees that text as soon as
+/// the call returns. By the time Dart reads the pointer the memory may hold
+/// anything: users saw "…stopped with an error: O" and "…: DXa". Every real
+/// llama.cpp / fllama message is an English sentence or a JSON dump, so
+/// text with fewer than two words, or with control characters, is not one.
+bool isReadableEngineError(String raw) {
+  final r = raw.trim();
+  if (r.length < 12) return false;
+  for (final cu in r.codeUnits) {
+    final isLayout = cu == 0x09 || cu == 0x0A || cu == 0x0D;
+    if ((cu < 0x20 && !isLayout) || cu == 0x7F || cu == 0xFFFD) return false;
+  }
+  return RegExp(r'[A-Za-z]{3,}').allMatches(r).length >= 2;
+}
+
+/// [raw] as hex bytes, for the error log (at most the first 64).
+String engineErrorBytesForLog(String raw) {
+  final bytes = utf8.encode(raw);
+  final shown = bytes.take(64).map((b) => b.toRadixString(16).padLeft(2, '0'));
+  return '${bytes.length} bytes: ${shown.join(' ')}'
+      '${bytes.length > 64 ? ' …' : ''}';
+}
+
+/// True when the engine said "done" with no reply, no final JSON and no
+/// error text, and the user did not press Stop. That is a failure too: the
+/// engine gave up before its final result, or its error text was already
+/// gone from memory when it was read.
+bool fllamaFinishedWithoutReply({
+  required String response,
+  required String responseJson,
+  required bool streamedAny,
+  required bool cancelled,
+}) =>
+    !cancelled &&
+    !streamedAny &&
+    response.trim().isEmpty &&
+    responseJson.trim().isEmpty;
+
+final RegExp _inlinePicture = RegExp(r'<img src="data:[^"]*">');
+
+/// Whether the prompt is about as large as the [contextSize] window, going
+/// by the app's own token estimate. Used to name the likely cause when the
+/// engine's error text can't be read.
+bool fllamaPromptNearContextLimit(
+  Iterable<({String role, String content})> messages,
+  int contextSize,
+) {
+  if (contextSize <= 0) return false;
+  var tokens = 0;
+  for (final m in messages) {
+    // A picture is inline base64 here; its length says nothing about tokens.
+    final text = m.content.replaceAll(_inlinePicture, '');
+    tokens += ContextFit.estimateTokens(text) + 4;
+  }
+  return tokens >= contextSize * 0.85;
+}
+
 /// What went wrong, in words for the user, when the engine answers with an
 /// error instead of a reply. [raw] is the engine's own text.
-String describeFllamaError(String raw, {required bool hadImages}) {
+String describeFllamaError(
+  String raw, {
+  required bool hadImages,
+  bool promptNearContextLimit = false,
+}) {
   final r = raw.trim();
   final lower = r.toLowerCase();
   if (lower.contains('failed to load image')) {
@@ -101,6 +172,15 @@ String describeFllamaError(String raw, {required bool hadImages}) {
         'chat, or send a smaller picture or shorter message.';
   }
   final detail = r.startsWith('Error: ') ? r.substring(7) : r;
+  if (!isReadableEngineError(detail)) {
+    // Not a message at all (see [isReadableEngineError]). The real reason
+    // is lost; a prompt about as large as the window is the usual one.
+    if (promptNearContextLimit) {
+      return 'This chat no longer fits in the model\'s memory. Start a new '
+          'chat, or send a smaller picture or shorter message.';
+    }
+    return kOnDeviceStoppedUnexpectedly;
+  }
   // Keep engine text short and on one line; it can be a JSON dump.
   final oneLine = const LineSplitter().convert(detail).join(' ').trim();
   final short =

@@ -1,3 +1,4 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -42,7 +43,7 @@ class DuplicateSubscriptionDialog extends StatelessWidget {
 
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      await safeLaunchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 

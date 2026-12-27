@@ -67,6 +67,28 @@ class ToolSupportResolver {
     );
   }
 
+  /// Whether the composer should say that the chosen model cannot use tools:
+  /// tools are on, a model is chosen, and that model does not take tool calls.
+  /// False while no model is chosen, so the note never blames a missing model.
+  bool shouldNoteToolsUnsupported(
+    AppSettings settings, {
+    List<LMStudioModel>? availableModels,
+  }) {
+    if (!settings.enableToolUse) return false;
+    final kind = settings.activeProviderKind;
+    final onDevice = kind == 'onDeviceGguf' || kind == 'onDeviceMlx';
+    final chosen =
+        onDevice ? settings.selectedLocalModelId : settings.selectedModel;
+    if (kind != 'appleIntelligence' &&
+        (chosen == null || chosen.trim().isEmpty)) {
+      return false;
+    }
+    return !currentModelSupportsTools(
+      settings,
+      availableModels: availableModels,
+    );
+  }
+
   bool currentModelSupportsTools(
     AppSettings settings, {
     List<LMStudioModel>? availableModels,

@@ -50,6 +50,30 @@ class MessageStats {
 
   Map<String, dynamic> toJson() => _$MessageStatsToJson(this);
 
+  /// Stats measured by the app when the backend reports none (on-device
+  /// models, servers without usage data). Null when nothing was written.
+  ///
+  /// [outputTokens] is the number of streamed pieces, which is how many
+  /// tokens the engine produced to within a few. Time to first token runs
+  /// from [streamStart], so it includes loading the model.
+  static MessageStats? fromClientTiming({
+    required DateTime streamStart,
+    required DateTime? firstToken,
+    required int outputTokens,
+    DateTime? end,
+  }) {
+    if (firstToken == null || outputTokens <= 0) return null;
+    final finished = end ?? DateTime.now();
+    final seconds = finished.difference(firstToken).inMilliseconds / 1000.0;
+    return MessageStats(
+      totalOutputTokens: outputTokens,
+      timeToFirstTokenSeconds:
+          firstToken.difference(streamStart).inMilliseconds / 1000.0,
+      tokensPerSecond: seconds > 0 ? outputTokens / seconds : 0.0,
+      generationTime: seconds,
+    );
+  }
+
   String get formattedTokensPerSecond =>
       tokensPerSecond != null ? '${tokensPerSecond!.toStringAsFixed(1)} t/s' : 'N/A';
 

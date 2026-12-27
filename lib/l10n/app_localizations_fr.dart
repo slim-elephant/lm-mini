@@ -8697,4 +8697,132 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get modelNoToolSupport =>
+      'Ce modèle ne prend pas en charge l\'utilisation d\'outils.';
+
+  @override
+  String get serverRunOnDevice => 'Exécuter l\'IA sur cet appareil';
+
+  @override
+  String get serverWorksOffline => 'Fonctionne hors ligne — sans ordinateur';
+
+  @override
+  String serverWorksOfflineOn(String machine) {
+    return 'Fonctionne hors ligne sur ce $machine';
+  }
+
+  @override
+  String serverEngine(String name) {
+    return 'Moteur : $name';
+  }
+
+  @override
+  String get serverOnYourComputer => 'Sur votre ordinateur';
+
+  @override
+  String get serverCantReachComputer =>
+      'Impossible de joindre votre ordinateur';
+
+  @override
+  String get serverPairedTapToUse => 'Jumelé · touchez pour utiliser';
+
+  @override
+  String serverNameVia(String name, String transport) {
+    return '$name via $transport';
+  }
+
+  @override
+  String serverPairedVia(String transport) {
+    return 'Jumelé via $transport';
+  }
+
+  @override
+  String serverImageGenPairedVia(String transport) {
+    return 'Génération d\'images · jumelé via $transport';
+  }
+
+  @override
+  String get serverMore => 'Plus de serveurs';
+
+  @override
+  String get serverMoreRemoteSubtitle =>
+      'Fournisseurs cloud et serveurs enregistrés du téléphone';
+
+  @override
+  String get serverMoreSubtitle =>
+      'Ajouter, renommer ou gérer tous les serveurs';
+
+  @override
+  String get serverAdd => 'Ajouter un serveur';
+
+  @override
+  String get serverAddRemoteSubtitle =>
+      'API cloud — les apps locales restent sur Connect';
+
+  @override
+  String get serverTestAll => 'Tester les serveurs';
+
+  @override
+  String get settingsTranscriptionSubtitle =>
+      'Téléchargements Whisper et fichiers transcrits';
+
+  @override
+  String get settingsAppleWatchSubtitle =>
+      'Personas sur l\'écran d\'accueil de la montre, et si les réponses de l\'assistant utilisent une bulle.';
+
+  @override
+  String get settingsSiriShortcuts => 'Siri et Raccourcis';
+
+  @override
+  String get settingsSiriShortcutsSubtitle =>
+      'Recherche vocale, chat vocal, exemples de raccourcis et schéma d\'URL lmmini://.';
+
+  @override
+  String get arenaShareSpeedSubtitle =>
+      'Uniquement appareil + modèle + vitesse, de façon anonyme. Ni prompts ni réponses.';
+
+  @override
+  String get chatGreetingTitle => 'Bonjour !';
+
+  @override
+  String get chatGreetingSubtitle =>
+      'Comment puis-je vous aider aujourd\'hui ?';
+
+  @override
+  String get starterChatFiles => 'Discuter avec des fichiers';
+
+  @override
+  String get starterTranslate => 'Traduire';
+
+  @override
+  String get starterTranslateSubtitle => 'Collez du texte et convertissez';
+
+  @override
+  String get starterTranscribe => 'Transcrire';
+
+  @override
+  String get starterTranscribeSubtitle => 'Audio → texte + questions';
+
+  @override
+  String get starterNewPersona => 'Nouveau persona';
+
+  @override
+  String get starterNewPersonaSubtitle => 'Avatar IA + prompt';
+
+  @override
+  String get starterCreate => 'Créer';
+
+  @override
+  String get starterAudioChat => 'Chat audio';
+
+  @override
+  String get starterImagesTitle => 'Images';
+
+  @override
+  String get composerAttach => 'Joindre';
+
+  @override
+  String get composerPaste => 'Coller';
 }

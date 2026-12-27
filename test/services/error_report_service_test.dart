@@ -459,4 +459,24 @@ void main() {
       expect(log.toMap()['storagePath'], 'feature_requests/u/r/1.log');
     });
   });
+  // Ticket: "Null check operator used on a null value" from Flutter's text
+  // selection code while a reply was streaming.
+  test('a null check inside Flutter text selection is not reported', () {
+    final frameworkOnly = StackTrace.fromString('''
+#0      RenderObject.getTransformTo (package:flutter/src/rendering/object.dart:3548)
+#1      _SelectionContainerState.getTransformTo (package:flutter/src/widgets/selection_container.dart:208)
+#2      MultiSelectableSelectionContainerDelegate._compareScreenOrder (package:flutter/src/widgets/selectable_region.dart:2566)
+#3      _microtaskLoop (dart:async/schedule_microtask.dart:40)''');
+    final ours = StackTrace.fromString('''
+#0      ChatProvider.sendMessage (package:lm_mini/providers/chat_provider.dart:100)
+#1      MultiSelectableSelectionContainerDelegate._compareScreenOrder (package:flutter/src/widgets/selectable_region.dart:2566)''');
+    final error = TypeError();
+    const text = 'Null check operator used on a null value';
+    expect(ErrorReportService.isFrameworkSelectionGlitch(text, frameworkOnly),
+        isTrue);
+    expect(ErrorReportService.isFrameworkSelectionGlitch(text, ours), isFalse);
+    expect(ErrorReportService.isFrameworkSelectionGlitch(error, frameworkOnly),
+        isFalse);
+    expect(ErrorReportService.isFrameworkSelectionGlitch(text, null), isFalse);
+  });
 }

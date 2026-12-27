@@ -1,8 +1,8 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:lm_mini_premium/lm_mini_premium.dart';
 import '../l10n/app_localizations.dart';
 import '../models/app_settings.dart';
@@ -1182,7 +1182,7 @@ class ToolSettingsScreen extends StatelessWidget {
                 style: const TextStyle(fontSize: 13),
               ),
               TextButton(
-                onPressed: () => launchUrl(Uri.parse('https://searx.space/')),
+                onPressed: () => safeLaunchUrl(Uri.parse('https://searx.space/')),
                 child: const Text('searx.space'),
               ),
               const SizedBox(height: 8),
@@ -1994,7 +1994,7 @@ class ToolSettingsScreen extends StatelessWidget {
               )),
               const SizedBox(height: 8),
               TextButton.icon(
-                onPressed: () => launchUrl(Uri.parse('https://gitmcp.io')),
+                onPressed: () => safeLaunchUrl(Uri.parse('https://gitmcp.io')),
                 icon: const Icon(Icons.open_in_new, size: 16),
                 label: Text(l10n.browseMoreGitMcp),
               ),

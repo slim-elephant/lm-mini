@@ -8640,4 +8640,129 @@ class AppLocalizationsEo extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get modelNoToolSupport => 'Ĉi tiu modelo ne subtenas uzon de iloj.';
+
+  @override
+  String get serverRunOnDevice => 'Ruli AI sur ĉi tiu aparato';
+
+  @override
+  String get serverWorksOffline => 'Funkcias senrete — komputilo ne necesas';
+
+  @override
+  String serverWorksOfflineOn(String machine) {
+    return 'Funkcias senrete sur ĉi tiu $machine';
+  }
+
+  @override
+  String serverEngine(String name) {
+    return 'Motoro: $name';
+  }
+
+  @override
+  String get serverOnYourComputer => 'Sur via komputilo';
+
+  @override
+  String get serverCantReachComputer => 'Ne eblas atingi vian komputilon';
+
+  @override
+  String get serverPairedTapToUse => 'Parigita · tuŝu por uzi';
+
+  @override
+  String serverNameVia(String name, String transport) {
+    return '$name per $transport';
+  }
+
+  @override
+  String serverPairedVia(String transport) {
+    return 'Parigita per $transport';
+  }
+
+  @override
+  String serverImageGenPairedVia(String transport) {
+    return 'Bildgenerado · parigita per $transport';
+  }
+
+  @override
+  String get serverMore => 'Pliaj serviloj';
+
+  @override
+  String get serverMoreRemoteSubtitle =>
+      'Nubaj provizantoj kaj konservitaj telefonaj serviloj';
+
+  @override
+  String get serverMoreSubtitle =>
+      'Aldoni, alinomi aŭ administri ĉiujn servilojn';
+
+  @override
+  String get serverAdd => 'Aldoni servilon';
+
+  @override
+  String get serverAddRemoteSubtitle =>
+      'Nubaj API-oj — lokaj aplikaĵoj restas ĉe Connect';
+
+  @override
+  String get serverTestAll => 'Testi servilojn';
+
+  @override
+  String get settingsTranscriptionSubtitle =>
+      'Whisper-elŝutoj kaj transskribitaj dosieroj';
+
+  @override
+  String get settingsAppleWatchSubtitle =>
+      'Rolulojn sur la hejmekrano de la horloĝo, kaj ĉu la respondoj de la asistanto uzas vezikon.';
+
+  @override
+  String get settingsSiriShortcuts => 'Siri kaj Shortcuts';
+
+  @override
+  String get settingsSiriShortcutsSubtitle =>
+      'Voĉa serĉo, voĉa babilo, ekzemplaj Shortcuts kaj la URL-skemo lmmini://.';
+
+  @override
+  String get arenaShareSpeedSubtitle =>
+      'Nur anonime: aparato + modelo + rapido. Neniuj instrukcioj aŭ respondoj.';
+
+  @override
+  String get chatGreetingTitle => 'Saluton!';
+
+  @override
+  String get chatGreetingSubtitle => 'Kiel mi povas helpi vin hodiaŭ?';
+
+  @override
+  String get starterChatFiles => 'Babili pri dosieroj';
+
+  @override
+  String get starterTranslate => 'Traduki';
+
+  @override
+  String get starterTranslateSubtitle => 'Algluu tekston kaj konvertu';
+
+  @override
+  String get starterTranscribe => 'Transskribi';
+
+  @override
+  String get starterTranscribeSubtitle => 'Sono → teksto + demandoj';
+
+  @override
+  String get starterNewPersona => 'Nova rolulo';
+
+  @override
+  String get starterNewPersonaSubtitle => 'AI-avataro + instrukcio';
+
+  @override
+  String get starterCreate => 'Krei';
+
+  @override
+  String get starterAudioChat => 'Voĉa babilo';
+
+  @override
+  String get starterImagesTitle => 'Bildoj';
+
+  @override
+  String get composerAttach => 'Alkroĉi';
+
+  @override
+  String get composerPaste => 'Alglui';
 }

@@ -85,6 +85,7 @@ import '../utils/group_chat_pro_gate.dart';
 import '../utils/group_chat_turns.dart';
 import '../utils/group_participant_backend.dart';
 import '../utils/on_device_attachments.dart';
+import '../utils/deepseek_reasoning.dart';
 import '../utils/app_navigator.dart';
 import '../utils/streaming_phase.dart';
 import '../models/model_load_config.dart';
@@ -620,6 +621,36 @@ class ChatProvider with ChangeNotifier {
     return true;
   }
 
+  /// The session bookkeeping for a send with [effectiveSettings], matched to
+  /// where the reply will come from (see [GroupChatTurns.sessionCheck]).
+  /// Returns true when the stored server session was dropped.
+  Future<bool> _invalidateSessionForSend(AppSettings effectiveSettings) async {
+    final conv = _currentConversation;
+    if (conv == null) return false;
+    switch (GroupChatTurns.sessionCheck(
+      isGroupChat: conv.settings['isGroupChat'] == true,
+      providerKind: effectiveSettings.activeProviderKind,
+    )) {
+      case SessionCheck.none:
+        return false;
+      case SessionCheck.dropServerSession:
+        if (conv.lastResponseId == null) return false;
+        debugPrint('🔄 On-device reply — dropping the server session '
+            '(a later server send reinjects full history)');
+        _currentConversation = conv.copyWith(
+          clearLastResponseId: true,
+          updatedAt: DateTime.now(),
+        );
+        _sessionWarm = false;
+        await _databaseService.updateConversation(_currentConversation!);
+        _syncConversationInList(_currentConversation!);
+        return true;
+      case SessionCheck.modelChange:
+        return _invalidateSessionIfModelChanged(
+            effectiveSettings.selectedModel);
+    }
+  }
+
   /// Bump when the session-start instructions change in a way old LM Studio
   /// sessions must not keep. `/api/v1/chat` stores `system_prompt` with the
   /// session and never re-reads it while `previous_response_id` is set.
@@ -1066,8 +1097,13 @@ class ChatProvider with ChangeNotifier {
   }
 
   ContextFitMode _contextFitMode(AppSettings settings) {
-    if (!SubscriptionService().isPremium) return ContextFitMode.off;
-    return ContextFitMode.parse(settings.contextFitMode);
+    final kind = settings.activeProviderKind;
+    return ContextFit.effectiveMode(
+      SubscriptionService().isPremium
+          ? ContextFitMode.parse(settings.contextFitMode)
+          : ContextFitMode.off,
+      fixedWindow: GroupChatTurns.usesOnDeviceWeights(kind),
+    );
   }
 
   String _formatTurnsAsTranscript(List<ContextTurn> turns) {
@@ -3215,8 +3251,16 @@ class ChatProvider with ChangeNotifier {
     if (effectiveCloudProvider != null) {
       final hasChatModelOverride =
           _currentConversation!.settings.containsKey('model');
-      debugPrint(
-          '☁️ Cloud routing active: ${effectiveCloudProvider.type.displayName} → ${effectiveCloudProvider.effectiveBaseUrl}${hasChatModelOverride ? " (per-chat model: ${effectiveSettings.selectedModel})" : ""}');
+      // A group chat's participants each bring their own backend; the
+      // global provider below is only the base their settings start from.
+      if (_currentConversation!.settings['isGroupChat'] == true) {
+        debugPrint('👥 Group chat: each participant uses its own backend '
+            '(global provider ${effectiveCloudProvider.type.displayName} '
+            'does not answer)');
+      } else {
+        debugPrint(
+            '☁️ Cloud routing active: ${effectiveCloudProvider.type.displayName} → ${effectiveCloudProvider.effectiveBaseUrl}${hasChatModelOverride ? " (per-chat model: ${effectiveSettings.selectedModel})" : ""}');
+      }
       effectiveSettings = _patchSettingsForCloudProvider(
           effectiveSettings, effectiveCloudProvider);
     }
@@ -3231,7 +3275,7 @@ class ChatProvider with ChangeNotifier {
     // previous_response_id belongs to the previous model. Clear it so we
     // reinject the *full* chat history for the new model (1→2, 2→3, …).
     if (_currentMessages.isNotEmpty) {
-      await _invalidateSessionIfModelChanged(effectiveSettings.selectedModel);
+      await _invalidateSessionForSend(effectiveSettings);
     }
 
     String? sentUserMessageId;
@@ -5276,6 +5320,9 @@ class ChatProvider with ChangeNotifier {
         }
         String accumulatedContent = '';
         String accumulatedReasoning = '';
+        // Everything the model thought this step, kept even when thinking is
+        // hidden: DeepSeek needs it back with the tool call.
+        String toolStepReasoning = '';
         bool shouldStopRetrying = false;
         bool receivedToolCall = false; // Track if we received a local tool call
         bool receivedMcpToolCall = false; // Track if MCP handled a tool call
@@ -5743,6 +5790,9 @@ class ChatProvider with ChangeNotifier {
               }
 
               // Handle reasoning chunks (thinking from reasoning models)
+              if (chunk['reasoning'] is String) {
+                toolStepReasoning += chunk['reasoning'] as String;
+              }
               if (chunk.containsKey('reasoning') && showReasoning) {
                 final reasoning = chunk['reasoning'] as String;
                 accumulatedReasoning += reasoning;
@@ -5783,7 +5833,13 @@ class ChatProvider with ChangeNotifier {
               // Only handle bare 'content' chunks (V0 format). V1 chunks with a
               // 'type' field (reasoning.delta, content.delta, message.delta, etc.)
               // are handled by the chunkType switch below.
-              if (chunk.containsKey('content') && !chunk.containsKey('type')) {
+              if (chunk.containsKey('content') &&
+                  !chunk.containsKey('type') &&
+                  !StreamingPhase.isEmptyDeltaWhileThinking(
+                    chunk['content'] as String,
+                    reasoning: accumulatedReasoning,
+                    content: accumulatedContent,
+                  )) {
                 // V0 has no model_load.* events — drop the JIT banner on first token.
                 if (_isModelLoading) _clearModelLoadingBanner();
                 final content = chunk['content'] as String;
@@ -6084,8 +6140,12 @@ class ChatProvider with ChangeNotifier {
                   'role': 'assistant',
                   // DeepSeek refuses the follow-up request unless the
                   // thinking that led to the tool call comes back with it.
-                  if (cloudType == CloudApiType.deepSeek)
-                    'reasoning_content': accumulatedReasoning,
+                  ...deepSeekReasoningPassBack(
+                    providerType: cloudType,
+                    baseUrl: effectiveCloudProvider?.effectiveBaseUrl,
+                    shownReasoning: accumulatedReasoning,
+                    streamedReasoning: toolStepReasoning,
+                  ),
                   'tool_calls': [
                     {
                       'id': toolCallMessage.id,
@@ -6907,8 +6967,12 @@ class ChatProvider with ChangeNotifier {
                   'role': 'assistant',
                   // DeepSeek refuses the follow-up request unless the
                   // thinking that led to the tool call comes back with it.
-                  if (cloudType == CloudApiType.deepSeek)
-                    'reasoning_content': accumulatedReasoning,
+                  ...deepSeekReasoningPassBack(
+                    providerType: cloudType,
+                    baseUrl: effectiveCloudProvider?.effectiveBaseUrl,
+                    shownReasoning: accumulatedReasoning,
+                    streamedReasoning: toolStepReasoning,
+                  ),
                   'tool_calls': [
                     {
                       'id': toolCallMessage.id,
@@ -8513,6 +8577,7 @@ class ChatProvider with ChangeNotifier {
     final buffer = StringBuffer();
     var outputTokenCount = 0;
     DateTime? firstTokenTime;
+    final streamStartTime = DateTime.now();
     try {
       var firstDelta = true;
       await for (final delta in LocalInferenceEngine.instance.streamChat(
@@ -8607,6 +8672,13 @@ class ChatProvider with ChangeNotifier {
             idx >= 0 ? _currentMessages[idx].alternativeIndex : null,
         imagePrompt: assembled.imagePrompt,
         expression: assembled.expression,
+        // The engine reports no usage: Show Runtime Info gets the app's own
+        // timing, as server replies without stats do.
+        stats: MessageStats.fromClientTiming(
+          streamStart: streamStartTime,
+          firstToken: firstTokenTime,
+          outputTokens: outputTokenCount,
+        ),
       );
       if (idx >= 0) {
         _currentMessages[idx] = finalMessage;
@@ -8840,7 +8912,7 @@ class ChatProvider with ChangeNotifier {
       _lmStudioService,
       effectiveSettings,
     );
-    await _invalidateSessionIfModelChanged(effectiveSettings.selectedModel);
+    await _invalidateSessionForSend(effectiveSettings);
     await _beginGenerationSession(effectiveSettings);
 
     try {
@@ -9033,7 +9105,7 @@ class ChatProvider with ChangeNotifier {
         _lmStudioService,
         effectiveSettings,
       );
-      await _invalidateSessionIfModelChanged(effectiveSettings.selectedModel);
+      await _invalidateSessionForSend(effectiveSettings);
       await _beginGenerationSession(effectiveSettings);
 
       if (!isGroupChat) {
@@ -9235,7 +9307,7 @@ class ChatProvider with ChangeNotifier {
         _lmStudioService,
         effectiveSettings,
       );
-      await _invalidateSessionIfModelChanged(effectiveSettings.selectedModel);
+      await _invalidateSessionForSend(effectiveSettings);
       await _beginGenerationSession(effectiveSettings);
 
       try {

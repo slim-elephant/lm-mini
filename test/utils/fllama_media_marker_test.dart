@@ -83,6 +83,72 @@ void main() {
       expect(text.length, lessThan(260));
     });
 
+    test('garbage from a freed native buffer is not shown to the user', () {
+      // Both seen in support tickets (iOS, Gemma GGUF, 1.11.0).
+      for (final raw in ['O', 'DXa', '\u0001\u0002p', 'p\u007f@8', 'Error: Q']) {
+        final text = describeFllamaError(raw, hadImages: false);
+        expect(text, kOnDeviceStoppedUnexpectedly, reason: raw);
+        expect(isReadableEngineError(raw), isFalse, reason: raw);
+      }
+    });
+
+    test('garbage with a prompt near the context limit names the cause', () {
+      final text = describeFllamaError(
+        'DXa',
+        hadImages: false,
+        promptNearContextLimit: true,
+      );
+      expect(text, contains('no longer fits'));
+    });
+
+    test('readable engine text is still passed on', () {
+      expect(isReadableEngineError('Error: Unknown exception'), isTrue);
+      expect(isReadableEngineError('{"code":500,"type":"server_error"}'),
+          isTrue);
+      expect(
+        describeFllamaError('Error: Unknown exception', hadImages: false),
+        'The on-device model stopped with an error: Unknown exception',
+      );
+      // Readable text wins over the size guess.
+      expect(
+        describeFllamaError('Error: Unknown exception',
+            hadImages: false, promptNearContextLimit: true),
+        contains('Unknown exception'),
+      );
+    });
+
+    test('an empty finish that was not a stop is an error', () {
+      expect(
+        fllamaFinishedWithoutReply(
+            response: '', responseJson: '', streamedAny: false, cancelled: false),
+        isTrue,
+      );
+      // Stop pressed while loading: nothing to report.
+      expect(
+        fllamaFinishedWithoutReply(
+            response: '', responseJson: '', streamedAny: false, cancelled: true),
+        isFalse,
+      );
+      // A normal finish carries the final JSON.
+      expect(
+        fllamaFinishedWithoutReply(
+            response: '', responseJson: '{"choices":[]}', streamedAny: false, cancelled: false),
+        isFalse,
+      );
+      expect(
+        fllamaFinishedWithoutReply(
+            response: 'Hello', responseJson: '', streamedAny: true, cancelled: false),
+        isFalse,
+      );
+    });
+
+    test('prompt size guess against the context window', () {
+      final small = [(role: 'user', content: 'hello there')];
+      final big = [(role: 'user', content: 'word ' * 9000)];
+      expect(fllamaPromptNearContextLimit(small, 8192), isFalse);
+      expect(fllamaPromptNearContextLimit(big, 8192), isTrue);
+    });
+
     test('the error object reads as its message', () {
       const e = OnDeviceEngineError('Plain words.', 'raw text');
       expect('$e', 'Plain words.');

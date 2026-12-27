@@ -41,8 +41,7 @@ void main() {
     expect(isUserDragOnChatList(update), isTrue);
   });
 
-  testWidgets(
-      'content-size correction without a drag does not pause follow',
+  testWidgets('content-size correction without a drag does not pause follow',
       (tester) async {
     final ctx = await contextOf(tester);
     final metricsOnly = ScrollUpdateNotification(
@@ -90,6 +89,7 @@ void main() {
   group('holdViewShift (follow new replies off)', () {
     double shift({
       bool follow = false,
+      bool userScrolled = false,
       bool streaming = true,
       bool sameCount = true,
       double prevExtent = 1000,
@@ -99,6 +99,7 @@ void main() {
     }) =>
         holdViewShift(
           autoScrollEnabled: follow,
+          userScrolled: userScrolled,
           streaming: streaming,
           sameMessageCount: sameCount,
           previousMaxExtent: prevExtent,
@@ -109,6 +110,14 @@ void main() {
 
     test('moves by the growth so the view stays still', () {
       expect(shift(), 40);
+    });
+
+    test('following on: holds once the user has scrolled this reply', () {
+      expect(
+          shift(follow: true, userScrolled: true, prevPixels: 300, pixels: 300),
+          40);
+      // Back at the latest words (flag cleared): following again, no hold.
+      expect(shift(follow: true, userScrolled: false), 0);
     });
 
     test('never moves when following is on', () {
@@ -126,4 +135,3 @@ void main() {
     });
   });
 }
-

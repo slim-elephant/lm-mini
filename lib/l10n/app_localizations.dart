@@ -15177,6 +15177,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 action} other{{count} actions}}'**
   String agentBrowsedActions(int count);
+
+  /// Small note under the composer tool chips when the chosen model cannot call tools
+  ///
+  /// In en, this message translates to:
+  /// **'This model doesn\'t support tool use.'**
+  String get modelNoToolSupport;
+
+  /// No description provided for @serverRunOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Run AI on this device'**
+  String get serverRunOnDevice;
+
+  /// No description provided for @serverWorksOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Works offline — no computer needed'**
+  String get serverWorksOffline;
+
+  /// No description provided for @serverWorksOfflineOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Works offline on this {machine}'**
+  String serverWorksOfflineOn(String machine);
+
+  /// No description provided for @serverEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine: {name}'**
+  String serverEngine(String name);
+
+  /// No description provided for @serverOnYourComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'On your computer'**
+  String get serverOnYourComputer;
+
+  /// No description provided for @serverCantReachComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach your computer'**
+  String get serverCantReachComputer;
+
+  /// No description provided for @serverPairedTapToUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired · tap to use'**
+  String get serverPairedTapToUse;
+
+  /// No description provided for @serverNameVia.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} via {transport}'**
+  String serverNameVia(String name, String transport);
+
+  /// No description provided for @serverPairedVia.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired via {transport}'**
+  String serverPairedVia(String transport);
+
+  /// No description provided for @serverImageGenPairedVia.
+  ///
+  /// In en, this message translates to:
+  /// **'Image generation · paired via {transport}'**
+  String serverImageGenPairedVia(String transport);
+
+  /// No description provided for @serverMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More servers'**
+  String get serverMore;
+
+  /// No description provided for @serverMoreRemoteSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud providers and saved phone servers'**
+  String get serverMoreRemoteSubtitle;
+
+  /// No description provided for @serverMoreSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add, rename, or manage all servers'**
+  String get serverMoreSubtitle;
+
+  /// No description provided for @serverAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Server'**
+  String get serverAdd;
+
+  /// No description provided for @serverAddRemoteSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud APIs — local apps stay on Connect'**
+  String get serverAddRemoteSubtitle;
+
+  /// No description provided for @serverTestAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Test servers'**
+  String get serverTestAll;
+
+  /// No description provided for @settingsTranscriptionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Whisper downloads and transcribed files'**
+  String get settingsTranscriptionSubtitle;
+
+  /// No description provided for @settingsAppleWatchSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Personas on the watch home screen, and whether assistant replies use a bubble.'**
+  String get settingsAppleWatchSubtitle;
+
+  /// No description provided for @settingsSiriShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Siri & Shortcuts'**
+  String get settingsSiriShortcuts;
+
+  /// No description provided for @settingsSiriShortcutsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice search, voice chat, sample Shortcuts, and the lmmini:// URL scheme.'**
+  String get settingsSiriShortcutsSubtitle;
+
+  /// No description provided for @arenaShareSpeedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous device + model + speed only. No prompts or answers.'**
+  String get arenaShareSpeedSubtitle;
+
+  /// No description provided for @chatGreetingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Greetings!'**
+  String get chatGreetingTitle;
+
+  /// No description provided for @chatGreetingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How may I assist you today?'**
+  String get chatGreetingSubtitle;
+
+  /// No description provided for @starterChatFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat Files'**
+  String get starterChatFiles;
+
+  /// No description provided for @starterTranslate.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate'**
+  String get starterTranslate;
+
+  /// No description provided for @starterTranslateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste text and convert'**
+  String get starterTranslateSubtitle;
+
+  /// No description provided for @starterTranscribe.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe'**
+  String get starterTranscribe;
+
+  /// No description provided for @starterTranscribeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio → text + Q&A'**
+  String get starterTranscribeSubtitle;
+
+  /// No description provided for @starterNewPersona.
+  ///
+  /// In en, this message translates to:
+  /// **'New Persona'**
+  String get starterNewPersona;
+
+  /// No description provided for @starterNewPersonaSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI avatar + prompt'**
+  String get starterNewPersonaSubtitle;
+
+  /// No description provided for @starterCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get starterCreate;
+
+  /// No description provided for @starterAudioChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Chat'**
+  String get starterAudioChat;
+
+  /// No description provided for @starterImagesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get starterImagesTitle;
+
+  /// No description provided for @composerAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach'**
+  String get composerAttach;
+
+  /// No description provided for @composerPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get composerPaste;
 }
 
 class _AppLocalizationsDelegate

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/lm_studio_model.dart';
 import '../providers/settings_provider.dart';
+import '../screens/providers_screen.dart';
 import 'adaptive_modal.dart';
 import 'home_glass_header.dart';
 
@@ -56,6 +57,14 @@ class _SelectModelSheetState extends State<_SelectModelSheet> {
     Navigator.pop(context, true);
   }
 
+  /// Close the picker, then show the servers list, so Back from there does
+  /// not land on this sheet again.
+  void _openProviders() {
+    final nav = Navigator.of(context);
+    nav.pop(false);
+    nav.push(MaterialPageRoute(builder: (_) => const ProvidersScreen()));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -80,9 +89,31 @@ class _SelectModelSheetState extends State<_SelectModelSheet> {
     } else if (_models.isEmpty) {
       body = Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-        child: Text(
-          l10n.noModelSelectedSubtitle,
-          style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.noModelSelectedSubtitle,
+              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+            ),
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                FilledButton.icon(
+                  onPressed: _openProviders,
+                  icon: const Icon(Icons.settings_rounded),
+                  label: Text(l10n.openSettings),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(l10n.tryAgain),
+                ),
+              ],
+            ),
+          ],
         ),
       );
     } else {
@@ -157,13 +188,25 @@ class _SelectModelSheetState extends State<_SelectModelSheet> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                  child: Text(
-                    l10n.selectModel,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: fg,
-                    ),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.selectModel,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: fg,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        tooltip: l10n.close,
+                        color: fg,
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
                   ),
                 ),
                 Expanded(child: body),

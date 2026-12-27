@@ -74,12 +74,29 @@ abstract final class StreamingPhase {
   /// turn has moved on to prompt processing or a later stage.
   /// Add [phase] to [log]. "Connecting to …" is the first line only until
   /// the next stage arrives — that stage replaces it instead of stacking.
+  /// Each stage has one line: the last line is the one in progress.
   static void record(List<String> log, String phase) {
     if (log.isNotEmpty && isConnecting(log.last) && log.last != phase) {
       log.removeLast();
     }
-    if (shouldRecord(log, phase)) log.add(phase);
+    if (!shouldRecord(log, phase)) return;
+    // A stage that comes round again (each tool round is "Processing prompt"
+    // → "Using tools" → "Searching") moves to the end instead of adding a
+    // line: a long search otherwise stacked the same three lines a dozen
+    // times and pushed the chat up with each one.
+    log.remove(phase);
+    log.add(phase);
   }
+
+  /// Some OpenAI-compatible servers (Unsloth) send `content: ""` with or
+  /// between reasoning deltas. That is not the start of the answer: treating
+  /// it as one flipped the status Thinking / Writing response on every token.
+  static bool isEmptyDeltaWhileThinking(
+    String delta, {
+    required String reasoning,
+    required String content,
+  }) =>
+      delta.isEmpty && content.isEmpty && reasoning.isNotEmpty;
 
   static bool shouldRecord(List<String> log, String phase) {
     if (log.isNotEmpty && log.last == phase) return false;

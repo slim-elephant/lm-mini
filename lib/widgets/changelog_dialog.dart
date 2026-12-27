@@ -1,6 +1,6 @@
+import 'package:lm_mini/utils/safe_launch.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../services/changelog_service.dart';
 
 /// Dialog shown when a new changelog entry is available.
@@ -181,7 +181,7 @@ class ChangelogDialog extends StatelessWidget {
       url = entry.playStoreUrl;
     }
     if (url != null && url.isNotEmpty) {
-      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      safeLaunchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     }
   }
 }
