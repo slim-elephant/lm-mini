@@ -21,6 +21,20 @@ subprojects {
                 details.useVersion "1.1.1"
                 details.because("home_widget uses 1.+ which can resolve to AGP 9-only alpha releases")
             }
+            // Same trap: 1.+ picks up release candidates built with a newer
+            // Kotlin than ours, and home_widget then fails to compile.
+            if (details.requested.version?.endsWith("+")) {
+                if (details.requested.group == "org.jetbrains.kotlinx" &&
+                    details.requested.name == "kotlinx-coroutines-android") {
+                    details.useVersion "1.11.0"
+                    details.because("home_widget uses 1.+; 1.12.0-rc01 needs Kotlin 2.3")
+                }
+                if (details.requested.group == "androidx.work" &&
+                    details.requested.name == "work-runtime-ktx") {
+                    details.useVersion "2.12.0"
+                    details.because("home_widget uses 2.+; keep builds repeatable")
+                }
+            }
             // Google Play requires Billing Library 8.0.0+ (deadline Aug 31, 2026).
             // The in-app purchase plugin already pulls 8.x; force it so an
             // older transitive SDK cannot regress the Play Console check.
